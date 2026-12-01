@@ -1,0 +1,2931 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>EPUB Studio — Editor Buku & E-Book Visual</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter untuk UI & Lora untuk Kertas Penulisan -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:ital,wght@0,400;0,600;0,700;1,400;1,600&display=swap" rel="stylesheet" />
+
+  <!-- Font Awesome untuk Ikon Toolbar ala Word -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- JSZip untuk merakit file .epub valid di browser -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            serif: ['Lora', 'Georgia', 'serif'],
+          },
+          colors: {
+            desk: '#F1F5F9',
+            paper: '#FFFFFF',
+            ink: '#1E293B',
+            brand: {
+              50: '#EEF2FF',
+              100: '#E0E7FF',
+              500: '#4F46E5',
+              600: '#4338CA',
+              700: '#3730A3',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Gaya Kertas Kerja ala Microsoft Word */
+    body {
+      background-color: #F1F5F9;
+      color: #1E293B;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .word-paper {
+      background: #FFFFFF;
+      min-height: 72vh;
+      box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.08), 0 0 1px 1px rgba(15, 23, 42, 0.05);
+      font-family: 'Lora', Georgia, serif;
+      font-size: 1.08rem;
+      line-height: 1.8;
+      color: #1E293B;
+      outline: none;
+      word-wrap: break-word;
+      overflow-wrap: break-word;
+    }
+
+    /* Paragraf & Indentasi Otomatis */
+    .word-paper p {
+      margin-top: 0;
+      margin-bottom: 0.65em;
+      text-indent: var(--p-indent, 2em);
+    }
+
+    .word-paper p.no-indent,
+    .word-paper[data-indent="0"] p {
+      text-indent: 0 !important;
+    }
+
+    /* Pemisah Adegan */
+    .word-paper .scene-break {
+      text-indent: 0 !important;
+      text-align: center !important;
+      margin: 1.6em 0;
+      font-weight: 600;
+      letter-spacing: 0.25em;
+      color: #475569;
+      user-select: all;
+      cursor: pointer;
+    }
+    .word-paper .scene-break.line-style {
+      letter-spacing: normal;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .word-paper .scene-break.line-style::after {
+      content: "";
+      display: block;
+      width: 38%;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, #64748B, transparent);
+    }
+
+    /* Blok Kutipan / Quotes */
+    .word-paper blockquote.literary-quote {
+      text-indent: 0 !important;
+      margin: 1.4em 1.2em;
+      padding: 0.85em 1.2em;
+      border-left: 3.5px solid #4F46E5;
+      background-color: #F8FAFC;
+      font-style: italic;
+      color: #334155;
+      border-radius: 0 0.5rem 0.5rem 0;
+    }
+    .word-paper blockquote.literary-quote p {
+      text-indent: 0 !important;
+      margin-bottom: 0.3em;
+    }
+    .word-paper blockquote.literary-quote cite {
+      display: block;
+      margin-top: 0.45em;
+      font-style: normal;
+      font-size: 0.88em;
+      font-weight: 600;
+      color: #64748B;
+    }
+
+    /* Ilustrasi / Gambar di dalam Tulisan */
+    .word-paper figure.story-figure {
+      text-indent: 0 !important;
+      margin: 1.5em auto;
+      padding: 6px;
+      border: 2px solid transparent;
+      border-radius: 0.5rem;
+      transition: all 0.15s ease;
+      cursor: pointer;
+      display: block;
+    }
+    .word-paper figure.story-figure:hover {
+      border-color: #CBD5E1;
+      background: #F8FAFC;
+    }
+    .word-paper figure.story-figure.selected-figure {
+      border-color: #4F46E5;
+      background: #EEF2FF;
+    }
+    .word-paper figure.story-figure img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 0.375rem;
+      margin: 0 auto;
+    }
+    .word-paper figure.story-figure figcaption {
+      text-indent: 0 !important;
+      text-align: center;
+      font-size: 0.86em;
+      font-style: italic;
+      color: #64748B;
+      margin-top: 0.5em;
+      line-height: 1.4;
+    }
+    .word-paper figure.align-center { margin-left: auto; margin-right: auto; }
+    .word-paper figure.align-left { margin-left: 0; margin-right: auto; }
+    .word-paper figure.align-right { margin-left: auto; margin-right: 0; }
+
+    /* Penanda Catatan Kaki di dalam Teks */
+    .word-paper sup.fn-ref {
+      font-family: 'Inter', sans-serif;
+      font-size: 0.72em;
+      font-weight: 700;
+      color: #4338CA;
+      background-color: #EEF2FF;
+      border: 1px solid #C7D2FE;
+      padding: 0 4px;
+      border-radius: 4px;
+      margin: 0 1px;
+      cursor: pointer;
+      user-select: none;
+      vertical-align: super;
+      line-height: 1;
+    }
+    .word-paper sup.fn-ref:hover {
+      background-color: #4F46E5;
+      color: #FFFFFF;
+    }
+
+    /* Highlight Cari & Ganti */
+    mark.find-highlight {
+      background-color: #FEF08A;
+      color: #1E293B;
+      border-radius: 2px;
+      padding: 0 1px;
+    }
+    mark.find-highlight.active-match {
+      background-color: #F97316;
+      color: #FFFFFF;
+    }
+
+    /* Scrollbar rapi untuk toolbar mobile */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Placeholder contenteditable */
+    .word-paper:empty::before {
+      content: attr(data-placeholder);
+      color: #94A3B8;
+      font-style: italic;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ==================== HEADER UTAMA ==================== -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
+      <!-- Brand & Pemilih Proyek Buku -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+          <i class="fa-solid fa-book-open text-base"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="font-bold text-slate-900 tracking-tight text-sm sm:text-base truncate">EPUB Studio</span>
+            <span id="syncBadge" class="inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 shrink-0">
+              <span id="syncDot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+              <span id="syncText">Tersimpan Lokal</span>
+            </span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <select id="bookSelector" aria-label="Pilih Buku" class="text-xs text-slate-600 bg-transparent font-medium truncate max-w-[160px] sm:max-w-[260px] focus:outline-none cursor-pointer hover:text-brand-600">
+            </select>
+            <button id="btnNewBook" title="Buat Buku Baru" class="text-[11px] text-brand-600 hover:bg-brand-50 px-1.5 py-0.5 rounded font-semibold">
+              + Buku
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tombol Aksi Global: Sinkronisasi Cloud, Cadangkan, & Unduh EPUB -->
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button id="btnCloudModal" class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium flex items-center gap-1.5 transition" title="Sinkronisasi PC & HP">
+          <i class="fa-solid fa-cloud text-brand-600"></i>
+          <span class="hidden md:inline">Sinkron PC/HP</span>
+        </button>
+
+        <button id="btnBackupModal" class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium flex items-center gap-1.5 transition" title="Cadangkan atau Pulihkan File JSON">
+          <i class="fa-solid fa-floppy-disk text-slate-500"></i>
+          <span class="hidden lg:inline">Cadangkan</span>
+        </button>
+
+        <button id="btnExportEpub" class="px-3 sm:px-4 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 shadow-xs transition cursor-pointer">
+          <i class="fa-solid fa-file-export"></i>
+          <span>Unduh EPUB</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Navigasi 3 Halaman Utama -->
+    <nav class="bg-slate-50/90 border-t border-slate-200/80">
+      <div class="max-w-7xl mx-auto px-3 sm:px-6 flex items-center justify-between">
+        <div class="flex items-center gap-1 sm:gap-2 overflow-x-auto no-scrollbar py-1.5 w-full sm:w-auto">
+          <button data-nav="identity" class="nav-tab active flex-1 sm:flex-initial px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition">
+            <i class="fa-solid fa-id-card"></i>
+            <span>1. Identitas & Sampul</span>
+          </button>
+          <button data-nav="chapters" class="nav-tab flex-1 sm:flex-initial px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition">
+            <i class="fa-solid fa-list-ol"></i>
+            <span>2. Daftar Bab (<span id="navChapterCount">0</span>)</span>
+          </button>
+          <button data-nav="editor" class="nav-tab flex-1 sm:flex-initial px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition">
+            <i class="fa-solid fa-pen-nib"></i>
+            <span>3. Ruang Tulis</span>
+          </button>
+        </div>
+
+        <div class="hidden md:flex items-center gap-3 text-xs text-slate-500">
+          <span>Total: <strong id="headerTotalWords" class="text-slate-700">0</strong> kata</span>
+          <span>•</span>
+          <span>Catatan Kaki: <strong id="headerTotalFootnotes" class="text-slate-700">0</strong></span>
+        </div>
+      </div>
+    </nav>
+  </header>
+
+  <!-- ==================== KONTEN UTAMA ==================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5">
+
+    <!-- ========================================================= -->
+    <!-- HALAMAN 1: IDENTITAS & SAMPUL BUKU                        -->
+    <!-- ========================================================= -->
+    <section id="page-identity" class="page-section space-y-6">
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 sm:p-8">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 border-b border-slate-100">
+          <div>
+            <h1 class="text-lg sm:text-xl font-bold text-slate-900">Identitas & Sampul Buku</h1>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Informasi ini akan otomatis dimasukkan ke halaman sampul, metadata e-reader, dan daftar isi EPUB.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btnDeleteCurrentBook" class="px-3 py-1.5 rounded-lg text-xs font-medium text-rose-600 hover:bg-rose-50 border border-rose-200 transition">
+              <i class="fa-solid fa-trash-can mr-1"></i> Hapus Buku Ini
+            </button>
+            <button onclick="switchPage('chapters')" class="px-4 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold transition">
+              Lanjut ke Daftar Bab <i class="fa-solid fa-arrow-right ml-1"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 mt-6">
+          <!-- Kolom Kiri: Sampul Buku -->
+          <div class="lg:col-span-4 flex flex-col items-center">
+            <div class="w-full max-w-[260px] aspect-[2/3] rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 overflow-hidden relative flex flex-col items-center justify-center shadow-inner group">
+              <img id="coverPreviewImg" src="" alt="Sampul Buku" class="hidden w-full h-full object-cover" />
+              <div id="coverPlaceholder" class="p-6 text-center">
+                <div class="w-12 h-12 rounded-full bg-brand-50 text-brand-600 flex items-center justify-center mx-auto mb-3">
+                  <i class="fa-solid fa-image text-xl"></i>
+                </div>
+                <p class="text-sm font-semibold text-slate-700">Belum Ada Sampul</p>
+                <p class="text-xs text-slate-400 mt-1">Rasio ideal 2:3 (misal 1200 × 1800 px). Otomatis dikompres agar ringan.</p>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2 mt-4 w-full max-w-[260px]">
+              <label class="flex-1 cursor-pointer bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold py-2.5 px-3 rounded-xl text-center transition">
+                <i class="fa-solid fa-upload mr-1.5"></i> Pilih Gambar Sampul
+                <input type="file" id="coverFileInput" accept="image/*" class="hidden" />
+              </label>
+              <button id="btnRemoveCover" class="hidden px-3 py-2.5 rounded-xl border border-slate-200 hover:bg-rose-50 hover:text-rose-600 text-slate-600 text-xs font-semibold transition" title="Hapus Sampul">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Kolom Kanan: Formulir Metadata Buku -->
+          <div class="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Judul Buku <span class="text-rose-500">*</span></label>
+              <input type="text" id="metaTitle" placeholder="Contoh: Senja di Pelabuhan Sunda Kelapa" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 text-sm font-medium outline-none" />
+            </div>
+
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Subjudul (Opsional)</label>
+              <input type="text" id="metaSubtitle" placeholder="Contoh: Sebuah Novel Sejarah & Perjalanan" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 text-sm outline-none" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Penulis <span class="text-rose-500">*</span></label>
+              <input type="text" id="metaAuthor" placeholder="Nama lengkap penulis" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 text-sm outline-none" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Penerbit</label>
+              <input type="text" id="metaPublisher" placeholder="Nama penerbit / Penerbit Mandiri" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 text-sm outline-none" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Bahasa Buku</label>
+              <select id="metaLanguage" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 text-sm outline-none bg-white">
+                <option value="id">Bahasa Indonesia (id)</option>
+                <option value="en">English (en)</option>
+                <option value="jv">Basa Jawa (jv)</option>
+                <option value="su">Basa Sunda (su)</option>
+                <option value="ms">Bahasa Melayu (ms)</option>
+                <option value="ar">العربية (ar)</option>
+                <option value="ja">日本語 (ja)</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Tahun Terbit</label>
+              <input type="number" id="metaYear" placeholder="2026" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 text-sm outline-none" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">ISBN / Pengenal Unik</label>
+              <input type="text" id="metaIsbn" placeholder="978-602-XXXXX-X-X" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 text-sm outline-none" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Kategori / Genre</label>
+              <input type="text" id="metaGenre" placeholder="Contoh: Fiksi, Novel, Sejarah, Non-Fiksi" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 text-sm outline-none" />
+            </div>
+
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Sinopsis / Deskripsi Buku</label>
+              <textarea id="metaSynopsis" rows="5" placeholder="Tuliskan sinopsis menarik tentang isi buku Anda di sini..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 text-sm leading-relaxed outline-none"></textarea>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- HALAMAN 2: DAFTAR BAB (CHAPTER MANAGER)                   -->
+    <!-- ========================================================= -->
+    <section id="page-chapters" class="page-section hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 sm:p-7">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100">
+          <div>
+            <h1 class="text-lg sm:text-xl font-bold text-slate-900">Daftar Bab & Struktur Naskah</h1>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Kelola naskah per bab agar tetap ringan dan teratur. Nomor catatan kaki otomatis menyesuaikan urutan bab.</p>
+          </div>
+          <button id="btnAddChapter" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 shadow-xs transition">
+            <i class="fa-solid fa-plus"></i>
+            <span>Tambah Bab Baru</span>
+          </button>
+        </div>
+
+        <!-- Ringkasan Statistik Naskah -->
+        <div class="grid grid-cols-3 gap-3 my-5">
+          <div class="bg-slate-50 border border-slate-200/70 rounded-xl p-3.5 text-center">
+            <div id="statChapters" class="text-xl sm:text-2xl font-bold text-slate-900">0</div>
+            <div class="text-[11px] sm:text-xs text-slate-500 font-medium">Total Bab</div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200/70 rounded-xl p-3.5 text-center">
+            <div id="statWords" class="text-xl sm:text-2xl font-bold text-brand-600">0</div>
+            <div class="text-[11px] sm:text-xs text-slate-500 font-medium">Total Kata</div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200/70 rounded-xl p-3.5 text-center">
+            <div id="statFootnotes" class="text-xl sm:text-2xl font-bold text-amber-600">0</div>
+            <div class="text-[11px] sm:text-xs text-slate-500 font-medium">Catatan Kaki</div>
+          </div>
+        </div>
+
+        <!-- Daftar Bab -->
+        <div id="chapterListContainer" class="space-y-2.5">
+          <!-- Dirender dinamis oleh JavaScript -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- HALAMAN 3: RUANG TULIS / EDITOR BAB (ALA MICROSOFT WORD)   -->
+    <!-- ========================================================= -->
+    <section id="page-editor" class="page-section hidden space-y-3">
+      <!-- Bar Atas Editor: Pemilih Bab & Toggle Tampilan Word / HTML -->
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-3 sm:px-5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div class="flex items-center gap-2 flex-1 min-w-0">
+          <button onclick="switchPage('chapters')" class="p-2 rounded-lg hover:bg-slate-100 text-slate-600 shrink-0" title="Kembali ke Daftar Bab">
+            <i class="fa-solid fa-arrow-left"></i>
+          </button>
+          <select id="editorChapterSelect" aria-label="Pilih Bab Aktif" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs sm:text-sm font-semibold text-slate-700 max-w-[140px] sm:max-w-[200px] truncate outline-none">
+          </select>
+          <input type="text" id="editorChapterTitleInput" placeholder="Judul Bab..." class="flex-1 min-w-0 px-3 py-1.5 rounded-lg border border-transparent hover:border-slate-200 focus:border-brand-500 focus:bg-white bg-slate-50/70 text-sm sm:text-base font-bold text-slate-900 outline-none transition" />
+        </div>
+
+        <!-- Toggle 2 Tampilan: Tampilan Word vs Tampilan HTML -->
+        <div class="flex items-center justify-between md:justify-end gap-2">
+          <div class="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200/80">
+            <button id="btnModeWord" class="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 bg-white text-brand-600 shadow-xs transition">
+              <i class="fa-solid fa-file-word"></i>
+              <span>Tampilan Word</span>
+            </button>
+            <button id="btnModeHtml" class="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 text-slate-600 hover:text-slate-900 transition">
+              <i class="fa-solid fa-code"></i>
+              <span>Tampilan HTML</span>
+            </button>
+          </div>
+
+          <button id="btnToggleFind" class="p-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5" title="Cari & Ganti (Ctrl+F)">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <span class="hidden sm:inline">Cari</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Toolbar Pemformatan ala Microsoft Word -->
+      <div id="wordToolbar" class="bg-white rounded-2xl border border-slate-200/90 shadow-xs px-2.5 py-2 sticky top-[96px] z-20">
+        <div class="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5">
+          <!-- Undo & Redo -->
+          <div class="flex items-center gap-0.5 pr-1.5 border-r border-slate-200 shrink-0">
+            <button type="button" onclick="execCmd('undo')" class="tb-btn" title="Urungkan (Ctrl+Z)">
+              <i class="fa-solid fa-rotate-left"></i>
+            </button>
+            <button type="button" onclick="execCmd('redo')" class="tb-btn" title="Ulangi (Ctrl+Y)">
+              <i class="fa-solid fa-rotate-right"></i>
+            </button>
+          </div>
+
+          <!-- Bold, Italic, Underline, Clear Format -->
+          <div class="flex items-center gap-0.5 px-1.5 border-r border-slate-200 shrink-0">
+            <button type="button" id="tbBold" onclick="execCmd('bold')" class="tb-btn font-bold" title="Tebal / Bold (Ctrl+B)">
+              <i class="fa-solid fa-bold"></i>
+            </button>
+            <button type="button" id="tbItalic" onclick="execCmd('italic')" class="tb-btn italic" title="Miring / Italic (Ctrl+I)">
+              <i class="fa-solid fa-italic"></i>
+            </button>
+            <button type="button" id="tbUnderline" onclick="execCmd('underline')" class="tb-btn underline" title="Garis Bawah / Underline (Ctrl+U)">
+              <i class="fa-solid fa-underline"></i>
+            </button>
+            <button type="button" onclick="clearCleanFormatting()" class="tb-btn text-slate-500" title="Hapus Format Teks">
+              <i class="fa-solid fa-eraser"></i>
+            </button>
+          </div>
+
+          <!-- Alignment: Kiri, Tengah, Kanan, Justify -->
+          <div class="flex items-center gap-0.5 px-1.5 border-r border-slate-200 shrink-0">
+            <button type="button" id="tbAlignLeft" onclick="setParagraphAlign('left')" class="tb-btn" title="Rata Kiri">
+              <i class="fa-solid fa-align-left"></i>
+            </button>
+            <button type="button" id="tbAlignCenter" onclick="setParagraphAlign('center')" class="tb-btn" title="Rata Tengah">
+              <i class="fa-solid fa-align-center"></i>
+            </button>
+            <button type="button" id="tbAlignRight" onclick="setParagraphAlign('right')" class="tb-btn" title="Rata Kanan">
+              <i class="fa-solid fa-align-right"></i>
+            </button>
+            <button type="button" id="tbAlignJustify" onclick="setParagraphAlign('justify')" class="tb-btn" title="Rata Kanan-Kiri (Justify)">
+              <i class="fa-solid fa-align-justify"></i>
+            </button>
+          </div>
+
+          <!-- Pengaturan Indentasi Paragraf -->
+          <div class="flex items-center gap-1 px-1.5 border-r border-slate-200 shrink-0">
+            <button type="button" id="tbToggleParaIndent" onclick="toggleCurrentParagraphIndent()" class="tb-btn" title="Aktif/Nonaktifkan Indentasi Paragraf Ini">
+              <i class="fa-solid fa-indent"></i>
+            </button>
+            <select id="indentSizeSelect" aria-label="Ukuran Indentasi Otomatis" title="Ukuran Indentasi Awal Paragraf" class="text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-slate-700 outline-none cursor-pointer">
+              <option value="2em">Indent: 2em</option>
+              <option value="3em">Indent: 3em</option>
+              <option value="1.2em">Indent: 1.2em</option>
+              <option value="0">Tanpa Indent</option>
+            </select>
+          </div>
+
+          <!-- Pemisah Adegan (Scene Separator) -->
+          <div class="relative px-1.5 border-r border-slate-200 shrink-0">
+            <button type="button" id="btnSceneMenu" class="tb-btn-label" title="Sisipkan Pemisah Adegan">
+              <i class="fa-solid fa-asterisk text-brand-600"></i>
+              <span>Pemisah</span>
+            </button>
+          </div>
+
+          <!-- Quotes / Kutipan -->
+          <div class="px-1.5 border-r border-slate-200 shrink-0">
+            <button type="button" id="btnInsertQuote" class="tb-btn-label" title="Sisipkan atau Ubah Jadi Kutipan (Quotes)">
+              <i class="fa-solid fa-quote-left text-brand-600"></i>
+              <span>Kutipan</span>
+            </button>
+          </div>
+
+          <!-- Sisipkan Gambar / Ilustrasi -->
+          <div class="px-1.5 border-r border-slate-200 shrink-0">
+            <label class="tb-btn-label cursor-pointer" title="Sisipkan Ilustrasi / Gambar di Posisi Kursor">
+              <i class="fa-regular fa-image text-emerald-600"></i>
+              <span>Gambar</span>
+              <input type="file" id="storyImageInput" accept="image/*" class="hidden" />
+            </label>
+          </div>
+
+          <!-- Catatan Kaki Otomatis -->
+          <div class="pl-1.5 shrink-0">
+            <button type="button" id="btnAddFootnote" class="tb-btn-label bg-amber-50/80 hover:bg-amber-100 text-amber-900 border-amber-200" title="Sisipkan Catatan Kaki Otomatis">
+              <i class="fa-solid fa-superscript text-amber-600"></i>
+              <span>Catatan Kaki</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Dropdown Pemisah Adegan (Muncul saat tombol Pemisah diklik) -->
+        <div id="sceneDropdown" class="hidden mt-2 pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2">
+          <span class="text-xs font-medium text-slate-500 mr-1">Pilih simbol pemisah:</span>
+          <button type="button" onclick="insertSceneBreak('* * *', 'text')" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-xs font-serif font-bold tracking-widest">* * *</button>
+          <button type="button" onclick="insertSceneBreak('~ ✦ ~', 'text')" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-xs font-serif font-bold">~ ✦ ~</button>
+          <button type="button" onclick="insertSceneBreak('• • •', 'text')" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-xs font-serif font-bold tracking-widest">• • •</button>
+          <button type="button" onclick="insertSceneBreak('— ❖ —', 'text')" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-xs font-serif font-bold">— ❖ —</button>
+          <button type="button" onclick="insertSceneBreak('line', 'line')" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-xs font-medium">Garis Halus</button>
+        </div>
+
+        <!-- Panel Kontrol Gambar Terpilih (Muncul saat ilustrasi di dalam tulisan diklik) -->
+        <div id="imageControlBar" class="hidden mt-2 pt-2 border-t border-indigo-100 bg-indigo-50/70 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-xs font-bold text-indigo-900"><i class="fa-solid fa-image mr-1"></i>Atur Gambar:</span>
+            <div class="inline-flex rounded-lg bg-white border border-indigo-200 p-0.5 text-xs">
+              <button type="button" onclick="updateSelectedImageSize('40%')" class="px-2 py-1 rounded hover:bg-indigo-50 font-medium">Kecil 40%</button>
+              <button type="button" onclick="updateSelectedImageSize('70%')" class="px-2 py-1 rounded hover:bg-indigo-50 font-medium">Sedang 70%</button>
+              <button type="button" onclick="updateSelectedImageSize('100%')" class="px-2 py-1 rounded hover:bg-indigo-50 font-medium">Penuh 100%</button>
+            </div>
+            <div class="inline-flex rounded-lg bg-white border border-indigo-200 p-0.5 text-xs">
+              <button type="button" onclick="updateSelectedImageAlign('left')" class="px-2 py-1 rounded hover:bg-indigo-50" title="Rata Kiri"><i class="fa-solid fa-align-left"></i></button>
+              <button type="button" onclick="updateSelectedImageAlign('center')" class="px-2 py-1 rounded hover:bg-indigo-50" title="Rata Tengah"><i class="fa-solid fa-align-center"></i></button>
+              <button type="button" onclick="updateSelectedImageAlign('right')" class="px-2 py-1 rounded hover:bg-indigo-50" title="Rata Kanan"><i class="fa-solid fa-align-right"></i></button>
+            </div>
+            <button type="button" onclick="editSelectedImageCaption()" class="px-2.5 py-1 rounded-lg bg-white border border-indigo-200 hover:bg-indigo-50 text-xs font-medium text-slate-700">
+              <i class="fa-solid fa-closed-captioning mr-1"></i>Keterangan
+            </button>
+          </div>
+          <button type="button" onclick="deleteSelectedImage()" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">
+            <i class="fa-solid fa-trash-can mr-1"></i>Hapus Gambar
+          </button>
+        </div>
+      </div>
+
+      <!-- Panel Cari dan Ganti (Find & Replace) ala Word -->
+      <div id="findReplacePanel" class="hidden bg-white rounded-2xl border border-slate-200 shadow-md p-3.5 sm:p-4">
+        <div class="flex flex-col lg:flex-row lg:items-center gap-3">
+          <div class="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div class="relative">
+              <input type="text" id="findInput" placeholder="Cari kata atau frasa..." class="w-full pl-3 pr-20 py-2 rounded-xl border border-slate-300 focus:border-brand-500 text-xs sm:text-sm outline-none" />
+              <span id="findMatchCounter" class="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-slate-500">0 hasil</span>
+            </div>
+            <div>
+              <input type="text" id="replaceInput" placeholder="Ganti dengan..." class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:border-brand-500 text-xs sm:text-sm outline-none" />
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5">
+            <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 mr-1 cursor-pointer select-none">
+              <input type="checkbox" id="findCaseSensitive" class="rounded text-brand-600" />
+              <span>Huruf Besar/Kecil</span>
+            </label>
+            <button type="button" id="btnFindPrev" class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-medium" title="Hasil Sebelumnya">
+              <i class="fa-solid fa-chevron-up"></i>
+            </button>
+            <button type="button" id="btnFindNext" class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-medium" title="Hasil Berikutnya">
+              <i class="fa-solid fa-chevron-down"></i>
+            </button>
+            <button type="button" id="btnReplaceOne" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold">
+              Ganti
+            </button>
+            <button type="button" id="btnReplaceAllChapter" class="px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold">
+              Ganti di Bab Ini
+            </button>
+            <button type="button" id="btnReplaceAllBook" class="px-3 py-1.5 rounded-lg bg-indigo-100 hover:bg-indigo-200 text-indigo-900 text-xs font-semibold">
+              Semua Bab
+            </button>
+            <button type="button" id="btnCloseFind" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- AREA KERTAS PENULISAN -->
+      <div class="max-w-4xl mx-auto">
+        <!-- Mode 1: Tampilan Word (Visual WYSIWYG) -->
+        <div id="wordViewWrapper">
+          <div
+            id="wordEditor"
+            contenteditable="true"
+            spellcheck="false"
+            data-indent="2em"
+            data-placeholder="Mulai menulis cerita atau naskah Anda di sini... Setiap paragraf baru otomatis menjorok ke dalam layaknya buku cetak."
+            class="word-paper rounded-2xl px-6 py-8 sm:px-14 sm:py-12"
+          ></div>
+
+          <!-- Daftar Catatan Kaki Aktif di Bawah Kertas Bab Ini -->
+          <div id="chapterFootnotesBox" class="mt-4 bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-2">
+                <i class="fa-solid fa-list-ul text-amber-600"></i>
+                <span>Catatan Kaki di Bab Ini (Penomoran Otomatis Lintas Bab)</span>
+              </h3>
+              <button type="button" onclick="openFootnoteModal()" class="text-xs font-semibold text-brand-600 hover:underline">
+                + Tambah di Posisi Kursor
+              </button>
+            </div>
+            <div id="chapterFootnotesList" class="space-y-2 text-xs sm:text-sm text-slate-600">
+              <p class="text-slate-400 italic text-xs">Belum ada catatan kaki pada bab ini.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mode 2: Tampilan HTML (Sinkron Dua Arah) -->
+        <div id="htmlViewWrapper" class="hidden">
+          <div class="bg-slate-900 rounded-2xl p-4 sm:p-6 shadow-md">
+            <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-800">
+              <span class="text-xs font-mono text-slate-400">Kode XHTML Bab (Otomatis sinkron dengan Tampilan Word)</span>
+              <button type="button" onclick="formatHtmlSource()" class="text-xs text-indigo-400 hover:text-indigo-300 font-medium">
+                <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Rapikan Kode
+              </button>
+            </div>
+            <textarea id="htmlSourceEditor" rows="22" class="w-full bg-slate-950 text-emerald-300 font-mono text-xs sm:text-sm p-4 rounded-xl border border-slate-800 focus:border-brand-500 outline-none leading-relaxed"></textarea>
+          </div>
+        </div>
+
+        <!-- Status Bar Bawah ala Microsoft Word -->
+        <div class="mt-3 px-4 py-2 bg-white rounded-xl border border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+          <div class="flex items-center gap-4">
+            <span>Bab ini: <strong id="footerChapterWords" class="text-slate-800">0</strong> kata</span>
+            <span>Karakter: <strong id="footerChapterChars" class="text-slate-800">0</strong></span>
+            <span>Total Buku: <strong id="footerBookWords" class="text-slate-800">0</strong> kata</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" id="btnPrevChapter" class="px-2.5 py-1 rounded-lg hover:bg-slate-100 text-slate-700 font-medium disabled:opacity-40">
+              <i class="fa-solid fa-chevron-left mr-1"></i>Bab Sebelumnya
+            </button>
+            <button type="button" id="btnNextChapter" class="px-2.5 py-1 rounded-lg hover:bg-slate-100 text-slate-700 font-medium disabled:opacity-40">
+              Bab Berikutnya<i class="fa-solid fa-chevron-right ml-1"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== MODAL CATATAN KAKI ==================== -->
+  <div id="footnoteModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-xl border border-slate-200">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <h3 id="footnoteModalTitle" class="text-base font-bold text-slate-900">Tambah Catatan Kaki</h3>
+        <button onclick="closeFootnoteModal()" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="mt-4">
+        <p class="text-xs text-slate-500 mb-2">Nomor catatan kaki akan dihitung otomatis berurutan dari Bab 1 sampai Bab terakhir.</p>
+        <textarea id="footnoteTextInput" rows="4" placeholder="Tulis isi penjelasan atau referensi catatan kaki di sini..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-brand-500 text-sm outline-none"></textarea>
+      </div>
+      <div class="mt-4 flex items-center justify-end gap-2">
+        <button onclick="closeFootnoteModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">Batal</button>
+        <button id="btnSaveFootnote" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold">Simpan Catatan Kaki</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL SINKRONISASI CLOUD (PC & HP) ==================== -->
+  <div id="cloudModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-xl border border-slate-200 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+          <i class="fa-solid fa-cloud-arrow-up text-brand-600"></i>
+          <span>Sinkronisasi Antar Perangkat (PC & HP)</span>
+        </h3>
+        <button onclick="closeModal('cloudModal')" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <div class="mt-4 space-y-4 text-xs sm:text-sm text-slate-600">
+        <div class="p-3.5 rounded-xl bg-brand-50/70 border border-brand-100 text-slate-700">
+          <p class="font-semibold text-brand-900 mb-1">Cara Menghubungkan PC & HP Secara Otomatis:</p>
+          <p class="text-xs leading-relaxed">Aplikasi ini selalu menyimpan naskah secara <strong>100% offline</strong> di perangkat Anda. Untuk menyinkronkan buku antar PC dan HP, cukup gunakan <strong>Kode Ruang Sinkronisasi</strong> yang sama di kedua perangkat.</p>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Kode Ruang Sinkronisasi Anda</label>
+          <div class="flex items-center gap-2">
+            <input type="text" id="syncRoomCodeInput" placeholder="Contoh: naskah-novel-ku-2026" class="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 font-mono text-xs sm:text-sm outline-none focus:border-brand-500" />
+            <button id="btnCopySyncCode" class="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold shrink-0" title="Salin Kode">
+              <i class="fa-regular fa-copy"></i> Salin
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1">Masukkan kode yang sama di HP maupun PC lalu klik "Hubungkan & Sinkronkan".</p>
+        </div>
+
+        <div id="cloudStatusMessage" class="text-xs p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-600">
+          Status: Mode Offline Lokal Aktif.
+        </div>
+
+        <div class="flex flex-wrap items-center justify-end gap-2 pt-2">
+          <button id="btnDisconnectCloud" class="hidden px-3.5 py-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold">Putuskan Cloud</button>
+          <button id="btnConnectCloud" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold">
+            <i class="fa-solid fa-rotate mr-1"></i> Hubungkan & Sinkronkan
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL CADANGKAN / PULIHKAN JSON ==================== -->
+  <div id="backupModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-xl border border-slate-200">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <h3 class="text-base font-bold text-slate-900">Cadangkan & Pulihkan Proyek</h3>
+        <button onclick="closeModal('backupModal')" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="mt-4 space-y-4 text-xs sm:text-sm text-slate-600">
+        <p class="text-xs leading-relaxed">Unduh salinan cadangan buku Anda dalam format <code>.json</code> (termasuk sampul, seluruh bab, ilustrasi, dan catatan kaki) atau pulihkan dari file cadangan.</p>
+        <button id="btnDownloadJsonBackup" class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center justify-center gap-2">
+          <i class="fa-solid fa-download"></i> Unduh Cadangan Buku (.JSON)
+        </button>
+        <label class="w-full py-2.5 px-4 rounded-xl border-2 border-dashed border-slate-300 hover:border-brand-500 text-slate-700 text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer transition">
+          <i class="fa-solid fa-upload"></i> Pulihkan dari File (.JSON)
+          <input type="file" id="jsonRestoreInput" accept=".json,application/json" class="hidden" />
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST / NOTIFIKASI HALUS ==================== -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Styling Tambahan untuk Tombol Toolbar -->
+  <style>
+    .nav-tab {
+      color: #475569;
+    }
+    .nav-tab:hover {
+      background-color: #E2E8F0;
+      color: #0F172A;
+    }
+    .nav-tab.active {
+      background-color: #FFFFFF;
+      color: #4338CA;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+    .tb-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 0.5rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #334155;
+      font-size: 0.85rem;
+      transition: all 0.12s ease;
+      cursor: pointer;
+    }
+    .tb-btn:hover {
+      background-color: #F1F5F9;
+      color: #0F172A;
+    }
+    .tb-btn.active-tool {
+      background-color: #EEF2FF;
+      color: #4338CA;
+      box-shadow: inset 0 0 0 1px #C7D2FE;
+    }
+    .tb-btn-label {
+      height: 34px;
+      padding: 0 10px;
+      border-radius: 0.5rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: #334155;
+      border: 1px solid transparent;
+      transition: all 0.12s ease;
+      cursor: pointer;
+    }
+    .tb-btn-label:hover {
+      background-color: #F1F5F9;
+      color: #0F172A;
+    }
+  </style>
+
+  <!-- ==================== LOGIKA APLIKASI & FIREBASE ==================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // 1. INISIALISASI PWA MANIFEST & SERVICE WORKER OFFLINE SECARA DINAMIS
+    // =========================================================================
+    (function setupOfflinePWA() {
+      try {
+        const manifest = {
+          name: "EPUB Studio - Editor Buku Visual",
+          short_name: "EPUB Studio",
+          start_url: ".",
+          display: "standalone",
+          background_color: "#F1F5F9",
+          theme_color: "#4338CA",
+          icons: [{
+            src: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%234338CA'/><text x='50' y='67' font-size='54' text-anchor='middle' fill='white'>📖</text></svg>",
+            sizes: "512x512",
+            type: "image/svg+xml"
+          }]
+        };
+        const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+        const manifestLink = document.createElement('link');
+        manifestLink.rel = 'manifest';
+        manifestLink.href = URL.createObjectURL(manifestBlob);
+        document.head.appendChild(manifestLink);
+
+        if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+          const swCode = `
+            const CACHE_NAME = 'epub-studio-v1';
+            self.addEventListener('install', e => self.skipWaiting());
+            self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+            self.addEventListener('fetch', e => {
+              if (e.request.method !== 'GET') return;
+              e.respondWith(
+                fetch(e.request).then(res => {
+                  const copy = res.clone();
+                  caches.open(CACHE_NAME).then(cache => cache.put(e.request, copy));
+                  return res;
+                }).catch(() => caches.match(e.request))
+              );
+            });
+          `;
+          const swBlob = new Blob([swCode], { type: 'application/javascript' });
+          navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+        }
+      } catch (e) {
+        console.warn("PWA setup skipped:", e);
+      }
+    })();
+
+    // =========================================================================
+    // 2. INDEXEDDB PENYIMPANAN LOKAL 100% OFFLINE (TANPA LOCALSTORAGE)
+    // =========================================================================
+    const DB_NAME = 'EpubStudioOfflineDB';
+    const DB_VERSION = 1;
+    let idb = null;
+
+    function openLocalDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains('books')) {
+            db.createObjectStore('books', { keyPath: 'id' });
+          }
+          if (!db.objectStoreNames.contains('settings')) {
+            db.createObjectStore('settings', { keyPath: 'key' });
+          }
+        };
+        req.onsuccess = (e) => {
+          idb = e.target.result;
+          resolve(idb);
+        };
+        req.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function idbGetAllBooks() {
+      return new Promise((resolve) => {
+        if (!idb) return resolve([]);
+        const tx = idb.transaction('books', 'readonly');
+        const req = tx.objectStore('books').getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => resolve([]);
+      });
+    }
+
+    function idbSaveBook(book) {
+      return new Promise((resolve) => {
+        if (!idb) return resolve();
+        const tx = idb.transaction('books', 'readwrite');
+        tx.objectStore('books').put(book);
+        tx.oncomplete = () => resolve();
+      });
+    }
+
+    function idbDeleteBook(bookId) {
+      return new Promise((resolve) => {
+        if (!idb) return resolve();
+        const tx = idb.transaction('books', 'readwrite');
+        tx.objectStore('books').delete(bookId);
+        tx.oncomplete = () => resolve();
+      });
+    }
+
+    function idbGetSetting(key) {
+      return new Promise((resolve) => {
+        if (!idb) return resolve(null);
+        const tx = idb.transaction('settings', 'readonly');
+        const req = tx.objectStore('settings').get(key);
+        req.onsuccess = () => resolve(req.result ? req.result.value : null);
+        req.onerror = () => resolve(null);
+      });
+    }
+
+    function idbSetSetting(key, value) {
+      return new Promise((resolve) => {
+        if (!idb) return resolve();
+        const tx = idb.transaction('settings', 'readwrite');
+        tx.objectStore('settings').put({ key, value });
+        tx.oncomplete = () => resolve();
+      });
+    }
+
+    // =========================================================================
+    // 3. STATE APLIKASI & STRUKTUR DATA BUKU
+    // =========================================================================
+    let books = [];
+    let currentBookId = null;
+    let currentChapterId = null;
+    let editorMode = 'word'; // 'word' | 'html'
+    let savedSelectionRange = null;
+    let editingFootnoteId = null;
+    let selectedFigureEl = null;
+    let saveDebounceTimer = null;
+
+    // Firebase Cloud Sync State
+    let fbApp = null;
+    let fbAuth = null;
+    let fbDb = null;
+    let fbUser = null;
+    let syncRoomCode = '';
+    let unsubscribeCloud = null;
+    let isApplyingCloudUpdate = false;
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'epub-studio-default';
+
+    function generateId(prefix = 'id') {
+      return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 7)}`;
+    }
+
+    function createDefaultBook() {
+      const firstChapterId = generateId('chap');
+      return {
+        id: generateId('book'),
+        updatedAt: Date.now(),
+        metadata: {
+          title: 'Naskah Buku Baru',
+          subtitle: '',
+          author: 'Penulis',
+          publisher: 'Penerbit Mandiri',
+          language: 'id',
+          year: new Date().getFullYear().toString(),
+          isbn: '',
+          genre: 'Fiksi',
+          synopsis: '',
+          coverDataUrl: ''
+        },
+        settings: {
+          defaultIndent: '2em'
+        },
+        chapters: [
+          {
+            id: firstChapterId,
+            title: 'Bab 1: Awal Perjalanan',
+            html: '<p>Pagi itu embun masih menggantung di ujung dedaunan ketika langkah pertama dimulai. Setiap paragraf baru yang Anda ketik di sini akan otomatis menjorok ke dalam layaknya buku cetak profesional.</p><p>Gunakan toolbar di atas untuk menebalkan teks, memiringkan kata, menyisipkan ilustrasi di tengah cerita, menambahkan kutipan sastra, atau menyisipkan catatan kaki yang nomornya terhitung otomatis dari bab pertama hingga bab terakhir.</p>',
+            footnotes: {}
+          }
+        ]
+      };
+    }
+
+    function getCurrentBook() {
+      return books.find(b => b.id === currentBookId) || books[0];
+    }
+
+    function getCurrentChapter() {
+      const book = getCurrentBook();
+      if (!book) return null;
+      return book.chapters.find(c => c.id === currentChapterId) || book.chapters[0];
+    }
+
+    // =========================================================================
+    // 4. UTILITAS UI & NOTIFIKASI
+    // =========================================================================
+    window.showToast = function(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const colors = {
+        info: 'bg-slate-900 text-white',
+        success: 'bg-emerald-600 text-white',
+        warn: 'bg-amber-600 text-white',
+        error: 'bg-rose-600 text-white'
+      };
+      toast.className = `${colors[type] || colors.info} px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 transition-all duration-300 translate-y-2 opacity-0`;
+      toast.innerHTML = `<span>${message}</span>`;
+      container.appendChild(toast);
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    };
+
+    window.closeModal = function(id) {
+      document.getElementById(id).classList.add('hidden');
+    };
+
+    function updateSyncStatusUI(state, label) {
+      const dot = document.getElementById('syncDot');
+      const text = document.getElementById('syncText');
+      text.textContent = label;
+      dot.className = 'w-2 h-2 rounded-full ';
+      if (state === 'cloud') dot.className += 'bg-indigo-500 animate-pulse';
+      else if (state === 'saving') dot.className += 'bg-amber-500';
+      else if (state === 'offline') dot.className += 'bg-slate-400';
+      else dot.className += 'bg-emerald-500';
+    }
+
+    // =========================================================================
+    // 5. PENYIMPANAN OTOMATIS (INDEXEDDB + CLOUD FIRESTORE)
+    // =========================================================================
+    function scheduleSaveBook() {
+      const book = getCurrentBook();
+      if (!book) return;
+      book.updatedAt = Date.now();
+      updateSyncStatusUI('saving', 'Menyimpan...');
+
+      clearTimeout(saveDebounceTimer);
+      saveDebounceTimer = setTimeout(async () => {
+        await idbSaveBook(book);
+        await idbSetSetting('lastBookId', book.id);
+        renderBookSelector();
+        updateStatsDisplay();
+
+        if (fbDb && fbUser && syncRoomCode && !isApplyingCloudUpdate) {
+          try {
+            const safeRoom = syncRoomCode.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-');
+            const docRef = doc(fbDb, 'artifacts', appId, 'public', 'data', 'epub_rooms', `${safeRoom}_${book.id}`);
+            await setDoc(docRef, {
+              roomCode: safeRoom,
+              bookJson: JSON.stringify(book),
+              updatedAt: book.updatedAt
+            });
+            updateSyncStatusUI('cloud', navigator.onLine ? 'Tersinkronisasi Cloud' : 'Offline (Menunggu Jaringan)');
+          } catch (err) {
+            console.warn('Cloud sync error:', err);
+            updateSyncStatusUI('local', 'Tersimpan Lokal');
+          }
+        } else {
+          updateSyncStatusUI('local', navigator.onLine ? 'Tersimpan Lokal' : 'Tersimpan Lokal (Offline)');
+        }
+      }, 450);
+    }
+
+    window.addEventListener('online', () => {
+      showToast('Koneksi internet kembali aktif', 'success');
+      scheduleSaveBook();
+    });
+    window.addEventListener('offline', () => {
+      updateSyncStatusUI('offline', 'Mode Offline');
+      showToast('Anda sedang offline. Naskah tetap tersimpan aman di perangkat.', 'info');
+    });
+
+    // =========================================================================
+    // 6. NAVIGASI 3 HALAMAN UTAMA
+    // =========================================================================
+    window.switchPage = function(pageName) {
+      document.querySelectorAll('.page-section').forEach(sec => sec.classList.add('hidden'));
+      document.getElementById(`page-${pageName}`).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.nav === pageName);
+      });
+
+      if (pageName === 'identity') {
+        populateIdentityForm();
+      } else if (pageName === 'chapters') {
+        renderChapterList();
+      } else if (pageName === 'editor') {
+        loadChapterIntoEditor(currentChapterId);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    document.querySelectorAll('.nav-tab').forEach(btn => {
+      btn.addEventListener('click', () => switchPage(btn.dataset.nav));
+    });
+
+    // =========================================================================
+    // 7. MANAJEMEN MULTI-BUKU
+    // =========================================================================
+    function renderBookSelector() {
+      const sel = document.getElementById('bookSelector');
+      sel.innerHTML = '';
+      books.forEach(b => {
+        const opt = document.createElement('option');
+        opt.value = b.id;
+        opt.textContent = b.metadata.title || 'Buku Tanpa Judul';
+        if (b.id === currentBookId) opt.selected = true;
+        sel.appendChild(opt);
+      });
+    }
+
+    document.getElementById('bookSelector').addEventListener('change', async (e) => {
+      currentBookId = e.target.value;
+      const book = getCurrentBook();
+      currentChapterId = book.chapters[0]?.id || null;
+      await idbSetSetting('lastBookId', currentBookId);
+      recalculateAllFootnotes();
+      populateIdentityForm();
+      renderChapterList();
+      loadChapterIntoEditor(currentChapterId);
+      updateStatsDisplay();
+    });
+
+    document.getElementById('btnNewBook').addEventListener('click', async () => {
+      const newBook = createDefaultBook();
+      books.push(newBook);
+      currentBookId = newBook.id;
+      currentChapterId = newBook.chapters[0].id;
+      await idbSaveBook(newBook);
+      renderBookSelector();
+      switchPage('identity');
+      showToast('Buku baru berhasil dibuat!', 'success');
+    });
+
+    document.getElementById('btnDeleteCurrentBook').addEventListener('click', async () => {
+      if (books.length <= 1) {
+        showToast('Minimal harus ada 1 proyek buku.', 'warn');
+        return;
+      }
+      const book = getCurrentBook();
+      await idbDeleteBook(book.id);
+      books = books.filter(b => b.id !== book.id);
+      currentBookId = books[0].id;
+      currentChapterId = books[0].chapters[0]?.id;
+      renderBookSelector();
+      populateIdentityForm();
+      updateStatsDisplay();
+      showToast('Buku telah dihapus.', 'info');
+    });
+
+    // =========================================================================
+    // 8. HALAMAN 1: IDENTITAS & KOMPRESI SAMPUL BUKU
+    // =========================================================================
+    function populateIdentityForm() {
+      const book = getCurrentBook();
+      if (!book) return;
+      const m = book.metadata;
+      document.getElementById('metaTitle').value = m.title || '';
+      document.getElementById('metaSubtitle').value = m.subtitle || '';
+      document.getElementById('metaAuthor').value = m.author || '';
+      document.getElementById('metaPublisher').value = m.publisher || '';
+      document.getElementById('metaLanguage').value = m.language || 'id';
+      document.getElementById('metaYear').value = m.year || '';
+      document.getElementById('metaIsbn').value = m.isbn || '';
+      document.getElementById('metaGenre').value = m.genre || '';
+      document.getElementById('metaSynopsis').value = m.synopsis || '';
+
+      const img = document.getElementById('coverPreviewImg');
+      const placeholder = document.getElementById('coverPlaceholder');
+      const btnRemove = document.getElementById('btnRemoveCover');
+      if (m.coverDataUrl) {
+        img.src = m.coverDataUrl;
+        img.classList.remove('hidden');
+        placeholder.classList.add('hidden');
+        btnRemove.classList.remove('hidden');
+      } else {
+        img.src = '';
+        img.classList.add('hidden');
+        placeholder.classList.remove('hidden');
+        btnRemove.classList.add('hidden');
+      }
+    }
+
+    ['metaTitle', 'metaSubtitle', 'metaAuthor', 'metaPublisher', 'metaLanguage', 'metaYear', 'metaIsbn', 'metaGenre', 'metaSynopsis'].forEach(fieldId => {
+      document.getElementById(fieldId).addEventListener('input', (e) => {
+        const book = getCurrentBook();
+        if (!book) return;
+        const mapKey = {
+          metaTitle: 'title',
+          metaSubtitle: 'subtitle',
+          metaAuthor: 'author',
+          metaPublisher: 'publisher',
+          metaLanguage: 'language',
+          metaYear: 'year',
+          metaIsbn: 'isbn',
+          metaGenre: 'genre',
+          metaSynopsis: 'synopsis'
+        }[fieldId];
+        book.metadata[mapKey] = e.target.value;
+        scheduleSaveBook();
+      });
+    });
+
+    // Helper Kompresi Gambar Otomatis agar ringan di IndexedDB & EPUB
+    function compressImageFile(file, maxWidth = 900, quality = 0.82) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            let w = img.width;
+            let h = img.height;
+            if (w > maxWidth) {
+              h = Math.round((h * maxWidth) / w);
+              w = maxWidth;
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            const mime = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+            resolve(canvas.toDataURL(mime, quality));
+          };
+          img.onerror = reject;
+          img.src = ev.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    document.getElementById('coverFileInput').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const compressed = await compressImageFile(file, 850, 0.85);
+        const book = getCurrentBook();
+        book.metadata.coverDataUrl = compressed;
+        populateIdentityForm();
+        scheduleSaveBook();
+        showToast('Sampul buku berhasil diperbarui!', 'success');
+      } catch (err) {
+        showToast('Gagal memproses gambar sampul.', 'error');
+      }
+      e.target.value = '';
+    });
+
+    document.getElementById('btnRemoveCover').addEventListener('click', () => {
+      const book = getCurrentBook();
+      book.metadata.coverDataUrl = '';
+      populateIdentityForm();
+      scheduleSaveBook();
+    });
+
+    // =========================================================================
+    // 9. HALAMAN 2: DAFTAR BAB (CHAPTER MANAGER)
+    // =========================================================================
+    function countWordsFromHtml(html) {
+      const div = document.createElement('div');
+      div.innerHTML = html || '';
+      div.querySelectorAll('sup.fn-ref').forEach(el => el.remove());
+      const text = (div.textContent || '').trim();
+      if (!text) return 0;
+      return text.split(/\s+/).filter(Boolean).length;
+    }
+
+    function updateStatsDisplay() {
+      const book = getCurrentBook();
+      if (!book) return;
+      let totalWords = 0;
+      let totalFootnotes = 0;
+      book.chapters.forEach(ch => {
+        totalWords += countWordsFromHtml(ch.html);
+        totalFootnotes += Object.keys(ch.footnotes || {}).length;
+      });
+
+      document.getElementById('navChapterCount').textContent = book.chapters.length;
+      document.getElementById('headerTotalWords').textContent = totalWords.toLocaleString('id-ID');
+      document.getElementById('headerTotalFootnotes').textContent = totalFootnotes;
+
+      document.getElementById('statChapters').textContent = book.chapters.length;
+      document.getElementById('statWords').textContent = totalWords.toLocaleString('id-ID');
+      document.getElementById('statFootnotes').textContent = totalFootnotes;
+      document.getElementById('footerBookWords').textContent = totalWords.toLocaleString('id-ID');
+    }
+
+    function renderChapterList() {
+      const book = getCurrentBook();
+      if (!book) return;
+      const container = document.getElementById('chapterListContainer');
+      container.innerHTML = '';
+
+      book.chapters.forEach((ch, idx) => {
+        const words = countWordsFromHtml(ch.html);
+        const fnCount = Object.keys(ch.footnotes || {}).length;
+        const isCurrent = ch.id === currentChapterId;
+
+        const card = document.createElement('div');
+        card.className = `p-3.5 sm:p-4 rounded-xl border ${isCurrent ? 'border-brand-400 bg-brand-50/30' : 'border-slate-200 bg-white hover:border-slate-300'} flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition`;
+
+        card.innerHTML = `
+          <div class="flex items-start sm:items-center gap-3 min-w-0 flex-1 cursor-pointer" onclick="openChapterInEditor('${ch.id}')">
+            <div class="w-8 h-8 rounded-lg ${isCurrent ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-600'} font-bold text-xs flex items-center justify-center shrink-0">
+              ${idx + 1}
+            </div>
+            <div class="min-w-0 flex-1">
+              <h3 class="font-bold text-slate-900 text-sm sm:text-base truncate">${escapeHtml(ch.title || `Bab ${idx + 1}`)}</h3>
+              <div class="flex items-center gap-3 text-xs text-slate-500 mt-0.5">
+                <span><i class="fa-regular fa-file-lines mr-1"></i>${words.toLocaleString('id-ID')} kata</span>
+                <span><i class="fa-solid fa-superscript mr-1 text-amber-600"></i>${fnCount} catatan kaki</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-end gap-1.5 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+            <button onclick="moveChapter('${ch.id}', -1)" ${idx === 0 ? 'disabled' : ''} class="p-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs disabled:opacity-30" title="Geser Naik">
+              <i class="fa-solid fa-arrow-up"></i>
+            </button>
+            <button onclick="moveChapter('${ch.id}', 1)" ${idx === book.chapters.length - 1 ? 'disabled' : ''} class="p-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs disabled:opacity-30" title="Geser Turun">
+              <i class="fa-solid fa-arrow-down"></i>
+            </button>
+            <button onclick="duplicateChapter('${ch.id}')" class="p-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs" title="Duplikat Bab">
+              <i class="fa-regular fa-copy"></i>
+            </button>
+            <button onclick="deleteChapter('${ch.id}')" class="p-2 rounded-lg border border-slate-200 hover:bg-rose-50 hover:text-rose-600 text-slate-600 text-xs" title="Hapus Bab">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+            <button onclick="openChapterInEditor('${ch.id}')" class="px-3 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold ml-1">
+              Tulis
+            </button>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+
+      updateStatsDisplay();
+    }
+
+    window.openChapterInEditor = function(chapterId) {
+      currentChapterId = chapterId;
+      switchPage('editor');
+    };
+
+    document.getElementById('btnAddChapter').addEventListener('click', () => {
+      const book = getCurrentBook();
+      const nextNum = book.chapters.length + 1;
+      const newCh = {
+        id: generateId('chap'),
+        title: `Bab ${nextNum}: Judul Bab Baru`,
+        html: '<p>Mulai tulis isi bab ini di sini...</p>',
+        footnotes: {}
+      };
+      book.chapters.push(newCh);
+      currentChapterId = newCh.id;
+      scheduleSaveBook();
+      renderChapterList();
+      showToast(`Bab ${nextNum} ditambahkan`, 'success');
+    });
+
+    window.moveChapter = function(chapterId, direction) {
+      const book = getCurrentBook();
+      const idx = book.chapters.findIndex(c => c.id === chapterId);
+      const targetIdx = idx + direction;
+      if (idx < 0 || targetIdx < 0 || targetIdx >= book.chapters.length) return;
+      const temp = book.chapters[idx];
+      book.chapters[idx] = book.chapters[targetIdx];
+      book.chapters[targetIdx] = temp;
+      recalculateAllFootnotes();
+      scheduleSaveBook();
+      renderChapterList();
+    };
+
+    window.duplicateChapter = function(chapterId) {
+      const book = getCurrentBook();
+      const idx = book.chapters.findIndex(c => c.id === chapterId);
+      if (idx < 0) return;
+      const orig = book.chapters[idx];
+      const clonedFootnotes = {};
+      let clonedHtml = orig.html;
+
+      // Buat ID catatan kaki baru agar tidak bentrok
+      Object.entries(orig.footnotes || {}).forEach(([oldFnId, text]) => {
+        const newFnId = generateId('fn');
+        clonedFootnotes[newFnId] = text;
+        clonedHtml = clonedHtml.replaceAll(`data-fn-id="${oldFnId}"`, `data-fn-id="${newFnId}"`);
+      });
+
+      const copy = {
+        id: generateId('chap'),
+        title: `${orig.title} (Salinan)`,
+        html: clonedHtml,
+        footnotes: clonedFootnotes
+      };
+      book.chapters.splice(idx + 1, 0, copy);
+      recalculateAllFootnotes();
+      scheduleSaveBook();
+      renderChapterList();
+      showToast('Bab berhasil diduplikasi', 'success');
+    };
+
+    window.deleteChapter = function(chapterId) {
+      const book = getCurrentBook();
+      if (book.chapters.length <= 1) {
+        showToast('Buku minimal harus memiliki 1 bab.', 'warn');
+        return;
+      }
+      book.chapters = book.chapters.filter(c => c.id !== chapterId);
+      if (currentChapterId === chapterId) {
+        currentChapterId = book.chapters[0].id;
+      }
+      recalculateAllFootnotes();
+      scheduleSaveBook();
+      renderChapterList();
+      showToast('Bab dihapus & nomor catatan kaki diperbarui', 'info');
+    };
+
+    // =========================================================================
+    // 10. PENOMORAN CATATAN KAKI OTOMATIS LINTAS BAB (BAB 1 -> BAB TERAKHIR)
+    // =========================================================================
+    function recalculateAllFootnotes() {
+      const book = getCurrentBook();
+      if (!book) return [];
+      let counter = 1;
+      const globalList = [];
+
+      book.chapters.forEach((ch, chIdx) => {
+        const tempDiv = document.createElement('div');
+        tempDiv.innerHTML = ch.html || '';
+        const refs = tempDiv.querySelectorAll('sup.fn-ref');
+        const validIdsInHtml = new Set();
+
+        refs.forEach(sup => {
+          const fnId = sup.getAttribute('data-fn-id');
+          if (fnId && ch.footnotes && ch.footnotes[fnId] !== undefined) {
+            validIdsInHtml.add(fnId);
+            sup.textContent = `[${counter}]`;
+            sup.setAttribute('data-fn-num', counter);
+            sup.setAttribute('title', `Catatan Kaki #${counter}: ${ch.footnotes[fnId]}`);
+            globalList.push({
+              number: counter,
+              fnId,
+              chapterId: ch.id,
+              chapterIndex: chIdx,
+              chapterTitle: ch.title,
+              text: ch.footnotes[fnId]
+            });
+            counter++;
+          } else {
+            sup.remove();
+          }
+        });
+
+        // Bersihkan catatan kaki yatim jika penandanya dihapus user di teks
+        if (ch.footnotes) {
+          Object.keys(ch.footnotes).forEach(k => {
+            if (!validIdsInHtml.has(k)) delete ch.footnotes[k];
+          });
+        }
+
+        ch.html = tempDiv.innerHTML;
+      });
+
+      // Sinkronkan tampilan editor aktif jika sedang terbuka
+      const activeCh = getCurrentChapter();
+      const wordEditor = document.getElementById('wordEditor');
+      if (activeCh && document.activeElement !== wordEditor) {
+        wordEditor.innerHTML = activeCh.html;
+      } else if (activeCh) {
+        // Perbarui hanya teks sup.fn-ref tanpa merusak posisi kursor
+        wordEditor.querySelectorAll('sup.fn-ref').forEach(sup => {
+          const id = sup.getAttribute('data-fn-id');
+          const found = globalList.find(item => item.fnId === id);
+          if (found) {
+            sup.textContent = `[${found.number}]`;
+            sup.setAttribute('data-fn-num', found.number);
+          }
+        });
+      }
+
+      renderActiveChapterFootnotesList(globalList);
+      updateStatsDisplay();
+      return globalList;
+    }
+
+    function renderActiveChapterFootnotesList(globalList) {
+      const ch = getCurrentChapter();
+      const listEl = document.getElementById('chapterFootnotesList');
+      if (!ch || !listEl) return;
+
+      const chFootnotes = globalList.filter(item => item.chapterId === ch.id);
+      if (chFootnotes.length === 0) {
+        listEl.innerHTML = '<p class="text-slate-400 italic text-xs">Belum ada catatan kaki pada bab ini. Klik tombol "Catatan Kaki" di toolbar untuk menyisipkan.</p>';
+        return;
+      }
+
+      listEl.innerHTML = '';
+      chFootnotes.forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'flex items-start justify-between gap-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200/70';
+        row.innerHTML = `
+          <div class="flex items-start gap-2.5 min-w-0">
+            <span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 font-bold text-xs shrink-0">[${item.number}]</span>
+            <p class="text-xs sm:text-sm text-slate-700 leading-relaxed break-words">${escapeHtml(item.text)}</p>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" onclick="editExistingFootnote('${item.fnId}')" class="p-1.5 rounded-lg hover:bg-white text-slate-600 text-xs" title="Edit Catatan Kaki">
+              <i class="fa-solid fa-pen"></i>
+            </button>
+            <button type="button" onclick="deleteFootnoteById('${item.fnId}')" class="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600 text-xs" title="Hapus Catatan Kaki">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+          </div>
+        `;
+        listEl.appendChild(row);
+      });
+    }
+
+    // =========================================================================
+    // 11. HALAMAN 3: RUANG TULIS / EDITOR ALA MICROSOFT WORD
+    // =========================================================================
+    const wordEditor = document.getElementById('wordEditor');
+    const htmlSourceEditor = document.getElementById('htmlSourceEditor');
+
+    // Pastikan Enter selalu menghasilkan tag <p> yang rapi (indentasi otomatis)
+    document.execCommand('defaultParagraphSeparator', false, 'p');
+
+    function loadChapterIntoEditor(chapterId) {
+      const book = getCurrentBook();
+      if (!book) return;
+      if (chapterId) currentChapterId = chapterId;
+      const ch = getCurrentChapter();
+      if (!ch) return;
+
+      // Isi dropdown pemilih bab di editor
+      const sel = document.getElementById('editorChapterSelect');
+      sel.innerHTML = '';
+      book.chapters.forEach((c, idx) => {
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        opt.textContent = `Bab ${idx + 1}`;
+        if (c.id === ch.id) opt.selected = true;
+        sel.appendChild(opt);
+      });
+
+      document.getElementById('editorChapterTitleInput').value = ch.title || '';
+
+      // Terapkan pengaturan indentasi buku
+      const indentVal = book.settings?.defaultIndent || '2em';
+      document.getElementById('indentSizeSelect').value = indentVal;
+      applyIndentSettingToPaper(indentVal);
+
+      const globalList = recalculateAllFootnotes();
+      wordEditor.innerHTML = ch.html || '<p><br></p>';
+      htmlSourceEditor.value = formatHtmlString(wordEditor.innerHTML);
+      renderActiveChapterFootnotesList(globalList);
+      updateEditorFooterStats();
+      deselectImageFigure();
+
+      // Tombol navigasi bab sebelumnya / berikutnya
+      const idx = book.chapters.findIndex(c => c.id === ch.id);
+      document.getElementById('btnPrevChapter').disabled = idx <= 0;
+      document.getElementById('btnNextChapter').disabled = idx >= book.chapters.length - 1;
+    }
+
+    document.getElementById('editorChapterSelect').addEventListener('change', (e) => {
+      syncWordToState();
+      loadChapterIntoEditor(e.target.value);
+    });
+
+    document.getElementById('editorChapterTitleInput').addEventListener('input', (e) => {
+      const ch = getCurrentChapter();
+      if (!ch) return;
+      ch.title = e.target.value;
+      scheduleSaveBook();
+    });
+
+    document.getElementById('btnPrevChapter').addEventListener('click', () => {
+      const book = getCurrentBook();
+      const idx = book.chapters.findIndex(c => c.id === currentChapterId);
+      if (idx > 0) {
+        syncWordToState();
+        loadChapterIntoEditor(book.chapters[idx - 1].id);
+      }
+    });
+
+    document.getElementById('btnNextChapter').addEventListener('click', () => {
+      const book = getCurrentBook();
+      const idx = book.chapters.findIndex(c => c.id === currentChapterId);
+      if (idx < book.chapters.length - 1) {
+        syncWordToState();
+        loadChapterIntoEditor(book.chapters[idx + 1].id);
+      }
+    });
+
+    // Toggle 2 Tampilan: Tampilan Word vs Tampilan HTML
+    document.getElementById('btnModeWord').addEventListener('click', () => {
+      if (editorMode === 'word') return;
+      // Sinkronkan perubahan HTML ke Word
+      const ch = getCurrentChapter();
+      if (ch) {
+        ch.html = sanitizeHtmlForEditor(htmlSourceEditor.value);
+        wordEditor.innerHTML = ch.html;
+        recalculateAllFootnotes();
+        scheduleSaveBook();
+      }
+      editorMode = 'word';
+      document.getElementById('wordViewWrapper').classList.remove('hidden');
+      document.getElementById('htmlViewWrapper').classList.add('hidden');
+      document.getElementById('wordToolbar').classList.remove('hidden');
+
+      document.getElementById('btnModeWord').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 bg-white text-brand-600 shadow-xs transition';
+      document.getElementById('btnModeHtml').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 text-slate-600 hover:text-slate-900 transition';
+    });
+
+    document.getElementById('btnModeHtml').addEventListener('click', () => {
+      if (editorMode === 'html') return;
+      syncWordToState();
+      const ch = getCurrentChapter();
+      htmlSourceEditor.value = formatHtmlString(ch ? ch.html : wordEditor.innerHTML);
+      editorMode = 'html';
+      document.getElementById('wordViewWrapper').classList.add('hidden');
+      document.getElementById('htmlViewWrapper').classList.remove('hidden');
+      document.getElementById('wordToolbar').classList.add('hidden');
+
+      document.getElementById('btnModeHtml').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 bg-white text-brand-600 shadow-xs transition';
+      document.getElementById('btnModeWord').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 text-slate-600 hover:text-slate-900 transition';
+    });
+
+    htmlSourceEditor.addEventListener('input', () => {
+      const ch = getCurrentChapter();
+      if (!ch) return;
+      ch.html = sanitizeHtmlForEditor(htmlSourceEditor.value);
+      updateEditorFooterStats();
+      scheduleSaveBook();
+    });
+
+    window.formatHtmlSource = function() {
+      htmlSourceEditor.value = formatHtmlString(htmlSourceEditor.value);
+    };
+
+    function formatHtmlString(html) {
+      return (html || '')
+        .replace(/></g, '>\n<')
+        .replace(/(<\/p>|<\/blockquote>|<\/figure>|<\/div>)/g, '$1\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+    }
+
+    function sanitizeHtmlForEditor(rawHtml) {
+      const div = document.createElement('div');
+      div.innerHTML = rawHtml || '';
+      div.querySelectorAll('script, iframe, object, embed').forEach(el => el.remove());
+      return div.innerHTML;
+    }
+
+    // Sinkronisasi ketikan di Word Editor ke State
+    function syncWordToState() {
+      const ch = getCurrentChapter();
+      if (!ch) return;
+      // Pastikan teks telanjang di root dibungkus <p>
+      Array.from(wordEditor.childNodes).forEach(node => {
+        if (node.nodeType === Node.TEXT_NODE && node.textContent.trim() !== '') {
+          const p = document.createElement('p');
+          p.textContent = node.textContent;
+          wordEditor.replaceChild(p, node);
+        }
+      });
+      ch.html = wordEditor.innerHTML;
+      recalculateAllFootnotes();
+      updateEditorFooterStats();
+      scheduleSaveBook();
+    }
+
+    wordEditor.addEventListener('input', () => {
+      syncWordToState();
+    });
+
+    wordEditor.addEventListener('keyup', updateToolbarActiveStates);
+    wordEditor.addEventListener('mouseup', () => {
+      saveSelection();
+      updateToolbarActiveStates();
+    });
+
+    // Simpan posisi kursor agar modal/tombol toolbar menyisipkan elemen di titik yang tepat
+    function saveSelection() {
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0) {
+        const range = sel.getRangeAt(0);
+        if (wordEditor.contains(range.commonAncestorContainer)) {
+          savedSelectionRange = range.cloneRange();
+        }
+      }
+    }
+
+    function restoreSelection() {
+      wordEditor.focus();
+      if (savedSelectionRange) {
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(savedSelectionRange);
+      }
+    }
+
+    function updateEditorFooterStats() {
+      const ch = getCurrentChapter();
+      const html = ch ? ch.html : '';
+      const words = countWordsFromHtml(html);
+      const div = document.createElement('div');
+      div.innerHTML = html;
+      const chars = (div.textContent || '').length;
+      document.getElementById('footerChapterWords').textContent = words.toLocaleString('id-ID');
+      document.getElementById('footerChapterChars').textContent = chars.toLocaleString('id-ID');
+      updateStatsDisplay();
+    }
+
+    // =========================================================================
+    // 12. FITUR TOOLBAR WORD: FORMAT, ALIGNMENT, INDENT, PEMISAH, KUTIPAN
+    // =========================================================================
+    window.execCmd = function(command, value = null) {
+      restoreSelection();
+      document.execCommand(command, false, value);
+      syncWordToState();
+      updateToolbarActiveStates();
+    };
+
+    window.clearCleanFormatting = function() {
+      restoreSelection();
+      document.execCommand('removeFormat', false, null);
+      syncWordToState();
+    };
+
+    function updateToolbarActiveStates() {
+      try {
+        document.getElementById('tbBold').classList.toggle('active-tool', document.queryCommandState('bold'));
+        document.getElementById('tbItalic').classList.toggle('active-tool', document.queryCommandState('italic'));
+        document.getElementById('tbUnderline').classList.toggle('active-tool', document.queryCommandState('underline'));
+
+        document.getElementById('tbAlignLeft').classList.toggle('active-tool', document.queryCommandState('justifyLeft'));
+        document.getElementById('tbAlignCenter').classList.toggle('active-tool', document.queryCommandState('justifyCenter'));
+        document.getElementById('tbAlignRight').classList.toggle('active-tool', document.queryCommandState('justifyRight'));
+        document.getElementById('tbAlignJustify').classList.toggle('active-tool', document.queryCommandState('justifyFull'));
+      } catch (e) {}
+    }
+
+    window.setParagraphAlign = function(align) {
+      restoreSelection();
+      const cmdMap = {
+        left: 'justifyLeft',
+        center: 'justifyCenter',
+        right: 'justifyRight',
+        justify: 'justifyFull'
+      };
+      document.execCommand(cmdMap[align], false, null);
+      syncWordToState();
+      updateToolbarActiveStates();
+    };
+
+    // Pengaturan Indentasi Paragraf
+    function applyIndentSettingToPaper(val) {
+      wordEditor.style.setProperty('--p-indent', val);
+      wordEditor.setAttribute('data-indent', val);
+    }
+
+    document.getElementById('indentSizeSelect').addEventListener('change', (e) => {
+      const val = e.target.value;
+      const book = getCurrentBook();
+      if (book) {
+        book.settings = book.settings || {};
+        book.settings.defaultIndent = val;
+      }
+      applyIndentSettingToPaper(val);
+      scheduleSaveBook();
+    });
+
+    window.toggleCurrentParagraphIndent = function() {
+      restoreSelection();
+      const sel = window.getSelection();
+      if (!sel || !sel.rangeCount) return;
+      let node = sel.anchorNode;
+      while (node && node !== wordEditor && node.nodeName !== 'P') {
+        node = node.parentNode;
+      }
+      if (node && node.nodeName === 'P') {
+        node.classList.toggle('no-indent');
+        syncWordToState();
+      }
+    };
+
+    // Pemisah Adegan (Scene Separator)
+    document.getElementById('btnSceneMenu').addEventListener('click', () => {
+      saveSelection();
+      document.getElementById('sceneDropdown').classList.toggle('hidden');
+    });
+
+    window.insertSceneBreak = function(symbol, styleType) {
+      restoreSelection();
+      const sep = document.createElement('div');
+      sep.className = styleType === 'line' ? 'scene-break line-style' : 'scene-break';
+      sep.setAttribute('contenteditable', 'false');
+      sep.textContent = styleType === 'line' ? '' : symbol;
+
+      const nextPara = document.createElement('p');
+      nextPara.innerHTML = '<br>';
+
+      insertBlockAtCursor(sep, nextPara);
+      document.getElementById('sceneDropdown').classList.add('hidden');
+      syncWordToState();
+    };
+
+    // Quotes / Kutipan Sastra
+    document.getElementById('btnInsertQuote').addEventListener('click', () => {
+      saveSelection();
+      restoreSelection();
+      const sel = window.getSelection();
+      const selectedText = sel ? sel.toString().trim() : '';
+
+      const bq = document.createElement('blockquote');
+      bq.className = 'literary-quote';
+      const p = document.createElement('p');
+      p.textContent = selectedText || 'Tuliskan kutipan berkesan atau petikan hikmah di sini...';
+      const cite = document.createElement('cite');
+      cite.textContent = '— Sumber / Tokoh';
+      bq.appendChild(p);
+      bq.appendChild(cite);
+
+      const nextPara = document.createElement('p');
+      nextPara.innerHTML = '<br>';
+
+      if (selectedText && sel.rangeCount > 0) {
+        const range = sel.getRangeAt(0);
+        range.deleteContents();
+      }
+      insertBlockAtCursor(bq, nextPara);
+      syncWordToState();
+    });
+
+    function insertBlockAtCursor(blockEl, afterParaEl) {
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0 && wordEditor.contains(sel.anchorNode)) {
+        let currentBlock = sel.anchorNode;
+        while (currentBlock && currentBlock.parentNode !== wordEditor) {
+          currentBlock = currentBlock.parentNode;
+        }
+        if (currentBlock && currentBlock.parentNode === wordEditor) {
+          currentBlock.after(blockEl);
+          if (afterParaEl) blockEl.after(afterParaEl);
+        } else {
+          wordEditor.appendChild(blockEl);
+          if (afterParaEl) wordEditor.appendChild(afterParaEl);
+        }
+      } else {
+        wordEditor.appendChild(blockEl);
+        if (afterParaEl) wordEditor.appendChild(afterParaEl);
+      }
+
+      if (afterParaEl) {
+        const range = document.createRange();
+        range.setStart(afterParaEl, 0);
+        range.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+    }
+
+    // =========================================================================
+    // 13. SISIPKAN & ATUR GAMBAR / ILUSTRASI CERITA (TANPA CODING)
+    // =========================================================================
+    document.getElementById('storyImageInput').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const dataUrl = await compressImageFile(file, 960, 0.84);
+        restoreSelection();
+
+        const fig = document.createElement('figure');
+        fig.className = 'story-figure align-center';
+        fig.style.width = '70%';
+        fig.setAttribute('contenteditable', 'false');
+
+        const img = document.createElement('img');
+        img.src = dataUrl;
+        img.alt = 'Ilustrasi cerita';
+
+        const cap = document.createElement('figcaption');
+        cap.textContent = '';
+
+        fig.appendChild(img);
+        fig.appendChild(cap);
+
+        const nextPara = document.createElement('p');
+        nextPara.innerHTML = '<br>';
+
+        insertBlockAtCursor(fig, nextPara);
+        selectImageFigure(fig);
+        syncWordToState();
+        showToast('Ilustrasi berhasil disisipkan!', 'success');
+      } catch (err) {
+        showToast('Gagal memuat gambar ilustrasi.', 'error');
+      }
+      e.target.value = '';
+    });
+
+    // Klik gambar di dalam kertas untuk memunculkan kontrol visual ukuran & posisi
+    wordEditor.addEventListener('click', (e) => {
+      const fig = e.target.closest('figure.story-figure');
+      if (fig) {
+        selectImageFigure(fig);
+      } else {
+        deselectImageFigure();
+      }
+    });
+
+    function selectImageFigure(fig) {
+      deselectImageFigure();
+      selectedFigureEl = fig;
+      fig.classList.add('selected-figure');
+      document.getElementById('imageControlBar').classList.remove('hidden');
+    }
+
+    function deselectImageFigure() {
+      if (selectedFigureEl) {
+        selectedFigureEl.classList.remove('selected-figure');
+        selectedFigureEl = null;
+      }
+      document.getElementById('imageControlBar').classList.add('hidden');
+    }
+
+    window.updateSelectedImageSize = function(widthPercent) {
+      if (!selectedFigureEl) return;
+      selectedFigureEl.style.width = widthPercent;
+      syncWordToState();
+    };
+
+    window.updateSelectedImageAlign = function(align) {
+      if (!selectedFigureEl) return;
+      selectedFigureEl.classList.remove('align-left', 'align-center', 'align-right');
+      selectedFigureEl.classList.add(`align-${align}`);
+      syncWordToState();
+    };
+
+    window.editSelectedImageCaption = function() {
+      if (!selectedFigureEl) return;
+      let cap = selectedFigureEl.querySelector('figcaption');
+      if (!cap) {
+        cap = document.createElement('figcaption');
+        selectedFigureEl.appendChild(cap);
+      }
+      cap.setAttribute('contenteditable', 'true');
+      if (!cap.textContent.trim()) {
+        cap.textContent = 'Keterangan ilustrasi...';
+      }
+      cap.focus();
+      const range = document.createRange();
+      range.selectNodeContents(cap);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      cap.onblur = () => {
+        cap.removeAttribute('contenteditable');
+        syncWordToState();
+      };
+    };
+
+    window.deleteSelectedImage = function() {
+      if (!selectedFigureEl) return;
+      selectedFigureEl.remove();
+      deselectImageFigure();
+      syncWordToState();
+      showToast('Gambar dihapus dari naskah', 'info');
+    };
+
+    // =========================================================================
+    // 14. DIALOG TAMBAH / EDIT CATATAN KAKI OTOMATIS
+    // =========================================================================
+    document.getElementById('btnAddFootnote').addEventListener('click', () => {
+      saveSelection();
+      openFootnoteModal();
+    });
+
+    // Klik tanda [1] di dalam tulisan untuk langsung mengedit catatan kakinya
+    wordEditor.addEventListener('click', (e) => {
+      const sup = e.target.closest('sup.fn-ref');
+      if (sup) {
+        const fnId = sup.getAttribute('data-fn-id');
+        if (fnId) editExistingFootnote(fnId);
+      }
+    });
+
+    window.openFootnoteModal = function() {
+      editingFootnoteId = null;
+      document.getElementById('footnoteModalTitle').textContent = 'Tambah Catatan Kaki Baru';
+      document.getElementById('footnoteTextInput').value = '';
+      document.getElementById('footnoteModal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('footnoteTextInput').focus(), 50);
+    };
+
+    window.editExistingFootnote = function(fnId) {
+      const ch = getCurrentChapter();
+      if (!ch || !ch.footnotes || ch.footnotes[fnId] === undefined) return;
+      editingFootnoteId = fnId;
+      document.getElementById('footnoteModalTitle').textContent = 'Edit Isi Catatan Kaki';
+      document.getElementById('footnoteTextInput').value = ch.footnotes[fnId];
+      document.getElementById('footnoteModal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('footnoteTextInput').focus(), 50);
+    };
+
+    window.closeFootnoteModal = function() {
+      document.getElementById('footnoteModal').classList.add('hidden');
+      editingFootnoteId = null;
+    };
+
+    document.getElementById('btnSaveFootnote').addEventListener('click', () => {
+      const text = document.getElementById('footnoteTextInput').value.trim();
+      if (!text) {
+        showToast('Isi catatan kaki tidak boleh kosong.', 'warn');
+        return;
+      }
+      const ch = getCurrentChapter();
+      if (!ch) return;
+      ch.footnotes = ch.footnotes || {};
+
+      if (editingFootnoteId) {
+        ch.footnotes[editingFootnoteId] = text;
+        showToast('Catatan kaki diperbarui', 'success');
+      } else {
+        const newFnId = generateId('fn');
+        ch.footnotes[newFnId] = text;
+
+        restoreSelection();
+        const sup = document.createElement('sup');
+        sup.className = 'fn-ref';
+        sup.setAttribute('data-fn-id', newFnId);
+        sup.setAttribute('contenteditable', 'false');
+        sup.textContent = '[?]';
+
+        const sel = window.getSelection();
+        if (sel && sel.rangeCount > 0 && wordEditor.contains(sel.anchorNode)) {
+          const range = sel.getRangeAt(0);
+          range.collapse(false);
+          range.insertNode(sup);
+          range.setStartAfter(sup);
+          range.collapse(true);
+          sel.removeAllRanges();
+          sel.addRange(range);
+        } else {
+          const lastP = wordEditor.querySelector('p:last-of-type') || wordEditor;
+          lastP.appendChild(sup);
+        }
+        showToast('Catatan kaki disisipkan & dinomori otomatis', 'success');
+      }
+
+      closeFootnoteModal();
+      syncWordToState();
+    });
+
+    window.deleteFootnoteById = function(fnId) {
+      const ch = getCurrentChapter();
+      if (!ch) return;
+      if (ch.footnotes) delete ch.footnotes[fnId];
+      wordEditor.querySelectorAll(`sup.fn-ref[data-fn-id="${fnId}"]`).forEach(el => el.remove());
+      syncWordToState();
+      showToast('Catatan kaki dihapus & urutan nomor diperbarui', 'info');
+    };
+
+    // =========================================================================
+    // 15. FITUR CARI DAN GANTI (FIND & REPLACE)
+    // =========================================================================
+    let findMatches = [];
+    let currentMatchIdx = -1;
+
+    document.getElementById('btnToggleFind').addEventListener('click', toggleFindPanel);
+    document.getElementById('btnCloseFind').addEventListener('click', () => {
+      clearFindHighlights();
+      document.getElementById('findReplacePanel').classList.add('hidden');
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'f' || e.key.toLowerCase() === 'h')) {
+        if (!document.getElementById('page-editor').classList.contains('hidden')) {
+          e.preventDefault();
+          toggleFindPanel();
+        }
+      }
+    });
+
+    function toggleFindPanel() {
+      const panel = document.getElementById('findReplacePanel');
+      panel.classList.toggle('hidden');
+      if (!panel.classList.contains('hidden')) {
+        const input = document.getElementById('findInput');
+        input.focus();
+        runFindSearch();
+      } else {
+        clearFindHighlights();
+      }
+    }
+
+    function clearFindHighlights() {
+      const marks = wordEditor.querySelectorAll('mark.find-highlight');
+      marks.forEach(mark => {
+        const parent = mark.parentNode;
+        parent.replaceChild(document.createTextNode(mark.textContent), mark);
+        parent.normalize();
+      });
+      findMatches = [];
+      currentMatchIdx = -1;
+      document.getElementById('findMatchCounter').textContent = '0 hasil';
+    }
+
+    function runFindSearch() {
+      clearFindHighlights();
+      const query = document.getElementById('findInput').value;
+      if (!query) return;
+      const caseSensitive = document.getElementById('findCaseSensitive').checked;
+      const flags = caseSensitive ? 'g' : 'gi';
+      const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp(escaped, flags);
+
+      const walker = document.createTreeWalker(wordEditor, NodeFilter.SHOW_TEXT, {
+        acceptNode(node) {
+          if (!node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+          if (node.parentElement && (node.parentElement.closest('sup.fn-ref') || node.parentElement.closest('.scene-break'))) {
+            return NodeFilter.FILTER_REJECT;
+          }
+          return NodeFilter.FILTER_ACCEPT;
+        }
+      });
+
+      const textNodes = [];
+      let n;
+      while ((n = walker.nextNode())) textNodes.push(n);
+
+      textNodes.forEach(textNode => {
+        const val = textNode.nodeValue;
+        let match;
+        let lastIdx = 0;
+        const frag = document.createDocumentFragment();
+        let hasMatch = false;
+
+        regex.lastIndex = 0;
+        while ((match = regex.exec(val)) !== null) {
+          hasMatch = true;
+          if (match.index > lastIdx) {
+            frag.appendChild(document.createTextNode(val.slice(lastIdx, match.index)));
+          }
+          const mark = document.createElement('mark');
+          mark.className = 'find-highlight';
+          mark.textContent = match[0];
+          frag.appendChild(mark);
+          findMatches.push(mark);
+          lastIdx = match.index + match[0].length;
+        }
+
+        if (hasMatch) {
+          if (lastIdx < val.length) {
+            frag.appendChild(document.createTextNode(val.slice(lastIdx)));
+          }
+          textNode.parentNode.replaceChild(frag, textNode);
+        }
+      });
+
+      if (findMatches.length > 0) {
+        currentMatchIdx = 0;
+        highlightCurrentMatch();
+      }
+      document.getElementById('findMatchCounter').textContent = `${findMatches.length} hasil`;
+    }
+
+    function highlightCurrentMatch() {
+      findMatches.forEach((m, i) => m.classList.toggle('active-match', i === currentMatchIdx));
+      const active = findMatches[currentMatchIdx];
+      if (active) {
+        active.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        document.getElementById('findMatchCounter').textContent = `${currentMatchIdx + 1}/${findMatches.length}`;
+      }
+    }
+
+    document.getElementById('findInput').addEventListener('input', runFindSearch);
+    document.getElementById('findCaseSensitive').addEventListener('change', runFindSearch);
+
+    document.getElementById('btnFindNext').addEventListener('click', () => {
+      if (!findMatches.length) return;
+      currentMatchIdx = (currentMatchIdx + 1) % findMatches.length;
+      highlightCurrentMatch();
+    });
+
+    document.getElementById('btnFindPrev').addEventListener('click', () => {
+      if (!findMatches.length) return;
+      currentMatchIdx = (currentMatchIdx - 1 + findMatches.length) % findMatches.length;
+      highlightCurrentMatch();
+    });
+
+    document.getElementById('btnReplaceOne').addEventListener('click', () => {
+      if (!findMatches.length || currentMatchIdx < 0) return;
+      const replacement = document.getElementById('replaceInput').value;
+      const activeMark = findMatches[currentMatchIdx];
+      activeMark.replaceWith(document.createTextNode(replacement));
+      wordEditor.normalize();
+      syncWordToState();
+      runFindSearch();
+    });
+
+    document.getElementById('btnReplaceAllChapter').addEventListener('click', () => {
+      if (!findMatches.length) return;
+      const count = findMatches.length;
+      const replacement = document.getElementById('replaceInput').value;
+      findMatches.forEach(mark => mark.replaceWith(document.createTextNode(replacement)));
+      wordEditor.normalize();
+      clearFindHighlights();
+      syncWordToState();
+      showToast(`${count} kata diganti pada bab ini`, 'success');
+    });
+
+    document.getElementById('btnReplaceAllBook').addEventListener('click', () => {
+      const query = document.getElementById('findInput').value;
+      if (!query) return;
+      clearFindHighlights();
+      const replacement = document.getElementById('replaceInput').value;
+      const caseSensitive = document.getElementById('findCaseSensitive').checked;
+      const flags = caseSensitive ? 'g' : 'gi';
+      const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp(escaped, flags);
+
+      const book = getCurrentBook();
+      let totalReplaced = 0;
+
+      book.chapters.forEach(ch => {
+        const div = document.createElement('div');
+        div.innerHTML = ch.html || '';
+        const walker = document.createTreeWalker(div, NodeFilter.SHOW_TEXT, null);
+        let node;
+        while ((node = walker.nextNode())) {
+          if (node.parentElement && node.parentElement.closest('sup.fn-ref')) continue;
+          const matches = node.nodeValue.match(regex);
+          if (matches) {
+            totalReplaced += matches.length;
+            node.nodeValue = node.nodeValue.replace(regex, replacement);
+          }
+        }
+        ch.html = div.innerHTML;
+      });
+
+      const activeCh = getCurrentChapter();
+      if (activeCh) wordEditor.innerHTML = activeCh.html;
+      syncWordToState();
+      showToast(`Total ${totalReplaced} kata diganti di seluruh bab buku!`, 'success');
+    });
+
+    // =========================================================================
+    // 16. SINKRONISASI CLOUD ANTAR PERANGKAT (FIREBASE AUTH & FIRESTORE)
+    // =========================================================================
+    document.getElementById('btnCloudModal').addEventListener('click', () => {
+      document.getElementById('syncRoomCodeInput').value = syncRoomCode;
+      document.getElementById('cloudModal').classList.remove('hidden');
+    });
+
+    document.getElementById('btnCopySyncCode').addEventListener('click', () => {
+      const input = document.getElementById('syncRoomCodeInput');
+      input.select();
+      document.execCommand('copy');
+      showToast('Kode sinkronisasi disalin!', 'success');
+    });
+
+    async function initFirebaseConnection(roomCode) {
+      const statusBox = document.getElementById('cloudStatusMessage');
+      if (!roomCode) return;
+
+      if (typeof __firebase_config === 'undefined') {
+        statusBox.textContent = 'Konfigurasi cloud lingkungan belum tersedia. Mode penyimpanan lokal tetap aktif penuh.';
+        return;
+      }
+
+      try {
+        statusBox.textContent = 'Menghubungkan ke server sinkronisasi...';
+        if (!fbApp) {
+          const firebaseConfig = JSON.parse(__firebase_config);
+          fbApp = initializeApp(firebaseConfig);
+          fbAuth = getAuth(fbApp);
+          fbDb = getFirestore(fbApp);
+        }
+
+        if (!fbUser) {
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            const cred = await signInWithCustomToken(fbAuth, __initial_auth_token);
+            fbUser = cred.user;
+          } else {
+            const cred = await signInAnonymously(fbAuth);
+            fbUser = cred.user;
+          }
+        }
+
+        if (!fbUser) return;
+
+        syncRoomCode = roomCode.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-');
+        await idbSetSetting('syncRoomCode', syncRoomCode);
+
+        if (unsubscribeCloud) unsubscribeCloud();
+
+        // Unggah buku lokal ke ruang sinkronisasi terlebih dahulu
+        for (const b of books) {
+          const docRef = doc(fbDb, 'artifacts', appId, 'public', 'data', 'epub_rooms', `${syncRoomCode}_${b.id}`);
+          await setDoc(docRef, {
+            roomCode: syncRoomCode,
+            bookJson: JSON.stringify(b),
+            updatedAt: b.updatedAt || Date.now()
+          });
+        }
+
+        // Dengarkan pembaruan real-time dari perangkat lain (PC / HP)
+        const roomCol = collection(fbDb, 'artifacts', appId, 'public', 'data', 'epub_rooms');
+        unsubscribeCloud = onSnapshot(roomCol, async (snapshot) => {
+          let updatedFromRemote = false;
+          isApplyingCloudUpdate = true;
+
+          for (const change of snapshot.docChanges()) {
+            const data = change.doc.data();
+            if (!data || data.roomCode !== syncRoomCode || !data.bookJson) continue;
+
+            try {
+              const remoteBook = JSON.parse(data.bookJson);
+              const localIdx = books.findIndex(b => b.id === remoteBook.id);
+              if (localIdx === -1) {
+                books.push(remoteBook);
+                await idbSaveBook(remoteBook);
+                updatedFromRemote = true;
+              } else if ((remoteBook.updatedAt || 0) > (books[localIdx].updatedAt || 0) + 800) {
+                books[localIdx] = remoteBook;
+                await idbSaveBook(remoteBook);
+                updatedFromRemote = true;
+              }
+            } catch (e) {}
+          }
+
+          if (updatedFromRemote) {
+            renderBookSelector();
+            populateIdentityForm();
+            renderChapterList();
+            loadChapterIntoEditor(currentChapterId);
+            showToast('Naskah diperbarui dari perangkat lain!', 'info');
+          }
+          isApplyingCloudUpdate = false;
+        }, (err) => {
+          console.warn('Snapshot listener error:', err);
+        });
+
+        document.getElementById('btnDisconnectCloud').classList.remove('hidden');
+        statusBox.innerHTML = `<span class="text-emerald-700 font-semibold">Terhubung!</span> Ruang sinkronisasi: <strong>${escapeHtml(syncRoomCode)}</strong>. Buka aplikasi ini di HP/PC lain dengan kode yang sama.`;
+        updateSyncStatusUI('cloud', 'Tersinkronisasi Cloud');
+        showToast('Sinkronisasi PC & HP aktif!', 'success');
+      } catch (err) {
+        console.error(err);
+        statusBox.textContent = 'Gagal terhubung ke cloud (cek koneksi internet). Data lokal tetap aman.';
+      }
+    }
+
+    document.getElementById('btnConnectCloud').addEventListener('click', () => {
+      const code = document.getElementById('syncRoomCodeInput').value.trim();
+      if (!code) {
+        showToast('Masukkan kode ruang sinkronisasi terlebih dahulu.', 'warn');
+        return;
+      }
+      initFirebaseConnection(code);
+    });
+
+    document.getElementById('btnDisconnectCloud').addEventListener('click', async () => {
+      if (unsubscribeCloud) unsubscribeCloud();
+      unsubscribeCloud = null;
+      syncRoomCode = '';
+      await idbSetSetting('syncRoomCode', '');
+      document.getElementById('btnDisconnectCloud').classList.add('hidden');
+      document.getElementById('cloudStatusMessage').textContent = 'Sinkronisasi cloud diputuskan. Mode Offline Lokal aktif.';
+      updateSyncStatusUI('local', 'Tersimpan Lokal');
+    });
+
+    // =========================================================================
+    // 17. CADANGKAN & PULIHKAN FILE JSON
+    // =========================================================================
+    document.getElementById('btnBackupModal').addEventListener('click', () => {
+      document.getElementById('backupModal').classList.remove('hidden');
+    });
+
+    document.getElementById('btnDownloadJsonBackup').addEventListener('click', () => {
+      const book = getCurrentBook();
+      const blob = new Blob([JSON.stringify(book, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      const slug = (book.metadata.title || 'buku').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${slug}-backup.json`;
+      a.click();
+      showToast('File cadangan .json diunduh!', 'success');
+    });
+
+    document.getElementById('jsonRestoreInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (!parsed.metadata || !Array.isArray(parsed.chapters)) {
+            throw new Error('Format file cadangan tidak valid');
+          }
+          parsed.id = generateId('book');
+          parsed.updatedAt = Date.now();
+          books.push(parsed);
+          currentBookId = parsed.id;
+          currentChapterId = parsed.chapters[0]?.id;
+          await idbSaveBook(parsed);
+          renderBookSelector();
+          recalculateAllFootnotes();
+          populateIdentityForm();
+          closeModal('backupModal');
+          showToast('Buku berhasil dipulihkan dari cadangan!', 'success');
+        } catch (err) {
+          showToast('File JSON tidak valid atau rusak.', 'error');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    // =========================================================================
+    // 18. MESIN EKSPOR FILE .EPUB ASLI (STANDAR EPUB 3 + NCX + FOOTNOTES)
+    // =========================================================================
+    function escapeXml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&apos;');
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str || '';
+      return div.innerHTML;
+    }
+
+    function dataUrlToUint8Array(dataUrl) {
+      const parts = dataUrl.split(',');
+      const mimeMatch = parts[0].match(/:(.*?);/);
+      const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+      const ext = mime.includes('png') ? 'png' : 'jpg';
+      const binary = atob(parts[1]);
+      const len = binary.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) bytes[i] = binary.charCodeAt(i);
+      return { bytes, mime, ext };
+    }
+
+    document.getElementById('btnExportEpub').addEventListener('click', async () => {
+      if (typeof JSZip === 'undefined') {
+        showToast('Library JSZip belum termuat. Periksa koneksi pertama kali.', 'error');
+        return;
+      }
+
+      if (editorMode === 'html') {
+        const ch = getCurrentChapter();
+        if (ch) ch.html = sanitizeHtmlForEditor(htmlSourceEditor.value);
+      } else {
+        syncWordToState();
+      }
+
+      const book = getCurrentBook();
+      const globalFootnotes = recalculateAllFootnotes();
+      const zip = new JSZip();
+
+      // 1. mimetype (WAJIB tanpa kompresi & file pertama dalam arsip EPUB)
+      zip.file('mimetype', 'application/epub+zip', { compression: 'STORE' });
+
+      // 2. META-INF/container.xml
+      zip.file('META-INF/container.xml', `<?xml version="1.0" encoding="UTF-8"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles>
+    <rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>
+  </rootfiles>
+</container>`);
+
+      const oebps = zip.folder('OEBPS');
+      const imagesFolder = oebps.folder('images');
+      const manifestItems = [];
+      const spineItems = [];
+      let imageCounter = 1;
+
+      // 3. CSS Tipografi Buku EPUB
+      const defaultIndent = book.settings?.defaultIndent || '2em';
+      const epubCss = `
+@charset "UTF-8";
+body {
+  font-family: Georgia, "Times New Roman", serif;
+  line-height: 1.75;
+  margin: 5%;
+  color: #1a1a1a;
+}
+h1.chapter-title {
+  font-size: 1.55em;
+  line-height: 1.3;
+  margin-top: 1.2em;
+  margin-bottom: 1.4em;
+  text-align: center;
+  font-weight: bold;
+  page-break-after: avoid;
+}
+p {
+  margin-top: 0;
+  margin-bottom: 0.6em;
+  text-indent: ${defaultIndent};
+}
+p.no-indent {
+  text-indent: 0 !important;
+}
+.scene-break {
+  text-indent: 0 !important;
+  text-align: center !important;
+  margin: 1.5em 0;
+  font-weight: bold;
+  letter-spacing: 0.25em;
+}
+.scene-break.line-style {
+  border-top: 1px solid #888;
+  width: 40%;
+  margin: 1.5em auto;
+  height: 1px;
+}
+blockquote.literary-quote {
+  text-indent: 0 !important;
+  margin: 1.3em 1em;
+  padding: 0.7em 1em;
+  border-left: 3px solid #4338CA;
+  background-color: #f6f7fb;
+  font-style: italic;
+}
+blockquote.literary-quote p {
+  text-indent: 0 !important;
+  margin-bottom: 0.3em;
+}
+blockquote.literary-quote cite {
+  display: block;
+  margin-top: 0.4em;
+  font-style: normal;
+  font-size: 0.88em;
+  font-weight: bold;
+  color: #555;
+}
+figure.story-figure {
+  text-indent: 0 !important;
+  margin: 1.4em auto;
+  text-align: center;
+  page-break-inside: avoid;
+}
+figure.story-figure.align-left { margin-left: 0; margin-right: auto; }
+figure.story-figure.align-center { margin-left: auto; margin-right: auto; }
+figure.story-figure.align-right { margin-left: auto; margin-right: 0; }
+figure.story-figure img {
+  max-width: 100%;
+  height: auto;
+}
+figure.story-figure figcaption {
+  text-indent: 0 !important;
+  text-align: center;
+  font-size: 0.85em;
+  font-style: italic;
+  color: #555;
+  margin-top: 0.4em;
+}
+a.fn-link {
+  text-decoration: none;
+  color: #3730A3;
+  font-weight: bold;
+  font-size: 0.78em;
+}
+.title-page {
+  text-align: center;
+  margin-top: 12%;
+}
+.title-page h1 { font-size: 2em; margin-bottom: 0.3em; }
+.title-page .subtitle { font-size: 1.15em; font-style: italic; color: #555; margin-bottom: 1.5em; }
+.title-page .author { font-size: 1.2em; font-weight: bold; margin-bottom: 2em; }
+.synopsis-box {
+  text-align: left;
+  margin-top: 2em;
+  padding-top: 1.2em;
+  border-top: 1px solid #ccc;
+}
+.synopsis-box p { text-indent: 0; }
+.fn-list-item {
+  text-indent: 0;
+  margin-bottom: 0.8em;
+  font-size: 0.94em;
+}
+`;
+      oebps.file('style.css', epubCss);
+      manifestItems.push(`<item id="style" href="style.css" media-type="text/css"/>`);
+
+      // 4. Sampul Buku (cover.xhtml) jika ada gambar sampul
+      let coverMetaTag = '';
+      if (book.metadata.coverDataUrl) {
+        const { bytes, mime, ext } = dataUrlToUint8Array(book.metadata.coverDataUrl);
+        const coverFileName = `cover.${ext}`;
+        imagesFolder.file(coverFileName, bytes);
+        manifestItems.push(`<item id="cover-image" href="images/${coverFileName}" media-type="${mime}" properties="cover-image"/>`);
+        coverMetaTag = `<meta name="cover" content="cover-image"/>`;
+
+        const coverXhtml = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="${escapeXml(book.metadata.language || 'id')}">
+<head>
+  <title>Sampul</title>
+  <style>body{margin:0;padding:0;text-align:center;}img{max-width:100%;max-height:100vh;height:auto;}</style>
+</head>
+<body>
+  <div><img src="images/${coverFileName}" alt="Sampul ${escapeXml(book.metadata.title)}"/></div>
+</body>
+</html>`;
+        oebps.file('cover.xhtml', coverXhtml);
+        manifestItems.push(`<item id="cover" href="cover.xhtml" media-type="application/xhtml+xml"/>`);
+        spineItems.push(`<itemref idref="cover"/>`);
+      }
+
+      // 5. Halaman Judul, Identitas, & Sinopsis (titlepage.xhtml)
+      const m = book.metadata;
+      const synopsisHtml = (m.synopsis || '')
+        .split('\n')
+        .filter(line => line.trim() !== '')
+        .map(line => `<p>${escapeXml(line)}</p>`)
+        .join('\n');
+
+      const titlePageXhtml = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="${escapeXml(m.language || 'id')}">
+<head>
+  <title>${escapeXml(m.title)}</title>
+  <link rel="stylesheet" type="text/css" href="style.css"/>
+</head>
+<body>
+  <div class="title-page">
+    <h1>${escapeXml(m.title || 'Tanpa Judul')}</h1>
+    ${m.subtitle ? `<div class="subtitle">${escapeXml(m.subtitle)}</div>` : ''}
+    <div class="author">${escapeXml(m.author || '')}</div>
+    <p class="no-indent" style="text-align:center;font-size:0.9em;color:#555;">
+      ${escapeXml([m.publisher, m.year, m.isbn ? 'ISBN: ' + m.isbn : ''].filter(Boolean).join(' • '))}
+    </p>
+    ${synopsisHtml ? `<div class="synopsis-box"><h3>Sinopsis</h3>${synopsisHtml}</div>` : ''}
+  </div>
+</body>
+</html>`;
+      oebps.file('titlepage.xhtml', titlePageXhtml);
+      manifestItems.push(`<item id="titlepage" href="titlepage.xhtml" media-type="application/xhtml+xml"/>`);
+      spineItems.push(`<itemref idref="titlepage"/>`);
+
+      // 6. Konversi Setiap Bab menjadi XHTML Valid + Ekstraksi Gambar Ilustrasi
+      const navEntries = [
+        { id: 'titlepage', href: 'titlepage.xhtml', title: 'Halaman Judul & Sinopsis' }
+      ];
+
+      book.chapters.forEach((ch, idx) => {
+        const babFileName = `bab_${idx + 1}.xhtml`;
+        const babId = `bab_${idx + 1}`;
+        const container = document.createElement('div');
+        container.innerHTML = ch.html || '';
+
+        // Bersihkan mark highlight pencarian jika masih ada
+        container.querySelectorAll('mark.find-highlight').forEach(mk => {
+          mk.replaceWith(document.createTextNode(mk.textContent));
+        });
+
+        // Ekstrak setiap gambar ilustrasi ke folder OEBPS/images/
+        container.querySelectorAll('img').forEach(img => {
+          const src = img.getAttribute('src') || '';
+          if (src.startsWith('data:image/')) {
+            const { bytes, mime, ext } = dataUrlToUint8Array(src);
+            const imgName = `ilustrasi_${imageCounter++}.${ext}`;
+            imagesFolder.file(imgName, bytes);
+            manifestItems.push(`<item id="img_${imageCounter}" href="images/${imgName}" media-type="${mime}"/>`);
+            img.setAttribute('src', `images/${imgName}`);
+          }
+        });
+
+        // Ubah penanda catatan kaki <sup class="fn-ref"> menjadi tautan dua arah ke catatan_kaki.xhtml
+        container.querySelectorAll('sup.fn-ref').forEach(sup => {
+          const fnId = sup.getAttribute('data-fn-id');
+          const fnNum = sup.getAttribute('data-fn-num') || '?';
+          const a = document.createElement('a');
+          a.className = 'fn-link';
+          a.setAttribute('id', `ref_${fnId}`);
+          a.setAttribute('href', `catatan_kaki.xhtml#fn_${fnId}`);
+          a.textContent = `[${fnNum}]`;
+          sup.replaceWith(a);
+        });
+
+        // Hapus atribut editor yang tidak standar di XHTML EPUB
+        container.querySelectorAll('[contenteditable]').forEach(el => el.removeAttribute('contenteditable'));
+
+        // Serialisasi DOM ke XHTML strict (self-closing tags seperti <img />, <br />)
+        const xhtmlBody = serializeToStrictXhtml(container);
+
+        const babXhtml = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="${escapeXml(m.language || 'id')}">
+<head>
+  <title>${escapeXml(ch.title || `Bab ${idx + 1}`)}</title>
+  <link rel="stylesheet" type="text/css" href="style.css"/>
+</head>
+<body>
+  <h1 class="chapter-title">${escapeXml(ch.title || `Bab ${idx + 1}`)}</h1>
+  ${xhtmlBody}
+</body>
+</html>`;
+
+        oebps.file(babFileName, babXhtml);
+        manifestItems.push(`<item id="${babId}" href="${babFileName}" media-type="application/xhtml+xml"/>`);
+        spineItems.push(`<itemref idref="${babId}"/>`);
+        navEntries.push({ id: babId, href: babFileName, title: ch.title || `Bab ${idx + 1}` });
+      });
+
+      // 7. Halaman Catatan Kaki Lintas Bab (catatan_kaki.xhtml) jika ada catatan kaki
+      if (globalFootnotes.length > 0) {
+        const fnItemsHtml = globalFootnotes.map(fn => {
+          const backHref = `bab_${fn.chapterIndex + 1}.xhtml#ref_${fn.fnId}`;
+          return `<p id="fn_${escapeXml(fn.fnId)}" class="fn-list-item">
+            <strong>[${fn.number}]</strong> ${escapeXml(fn.text)}
+            <a class="fn-link" href="${backHref}">&#8617; Kembali</a>
+          </p>`;
+        }).join('\n');
+
+        const fnXhtml = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="${escapeXml(m.language || 'id')}">
+<head>
+  <title>Catatan Kaki</title>
+  <link rel="stylesheet" type="text/css" href="style.css"/>
+</head>
+<body>
+  <h1 class="chapter-title">Catatan Kaki</h1>
+  ${fnItemsHtml}
+</body>
+</html>`;
+        oebps.file('catatan_kaki.xhtml', fnXhtml);
+        manifestItems.push(`<item id="catatan_kaki" href="catatan_kaki.xhtml" media-type="application/xhtml+xml"/>`);
+        spineItems.push(`<itemref idref="catatan_kaki"/>`);
+        navEntries.push({ id: 'catatan_kaki', href: 'catatan_kaki.xhtml', title: 'Catatan Kaki' });
+      }
+
+      // 8. OEBPS/nav.xhtml (Daftar Isi EPUB 3)
+      const navLis = navEntries.map(item => `      <li><a href="${item.href}">${escapeXml(item.title)}</a></li>`).join('\n');
+      const navXhtml = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="${escapeXml(m.language || 'id')}">
+<head>
+  <title>Daftar Isi</title>
+  <link rel="stylesheet" type="text/css" href="style.css"/>
+</head>
+<body>
+  <nav epub:type="toc" id="toc">
+    <h1 class="chapter-title">Daftar Isi</h1>
+    <ol>
+${navLis}
+    </ol>
+  </nav>
+</body>
+</html>`;
+      oebps.file('nav.xhtml', navXhtml);
+      manifestItems.push(`<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>`);
+
+      // 9. OEBPS/toc.ncx (Kompatibilitas E-Reader Klasik & Kindle)
+      const bookUuid = `urn:uuid:${m.isbn || book.id}`;
+      const navPoints = navEntries.map((item, i) => `
+    <navPoint id="navPoint-${i + 1}" playOrder="${i + 1}">
+      <navLabel><text>${escapeXml(item.title)}</text></navLabel>
+      <content src="${item.href}"/>
+    </navPoint>`).join('');
+
+      const tocNcx = `<?xml version="1.0" encoding="UTF-8"?>
+<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">
+  <head>
+    <meta name="dtb:uid" content="${escapeXml(bookUuid)}"/>
+    <meta name="dtb:depth" content="1"/>
+    <meta name="dtb:totalPageCount" content="0"/>
+    <meta name="dtb:maxPageNumber" content="0"/>
+  </head>
+  <docTitle><text>${escapeXml(m.title || 'Buku Tanpa Judul')}</text></docTitle>
+  <navMap>${navPoints}
+  </navMap>
+</ncx>`;
+      oebps.file('toc.ncx', tocNcx);
+      manifestItems.push(`<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>`);
+
+      // 10. OEBPS/content.opf (Paket Utama Metadata, Manifest, & Spine)
+      const contentOpf = `<?xml version="1.0" encoding="UTF-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="BookId" xml:lang="${escapeXml(m.language || 'id')}">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:identifier id="BookId">${escapeXml(bookUuid)}</dc:identifier>
+    <dc:title>${escapeXml(m.title || 'Buku Tanpa Judul')}</dc:title>
+    <dc:creator>${escapeXml(m.author || 'Penulis')}</dc:creator>
+    <dc:language>${escapeXml(m.language || 'id')}</dc:language>
+    ${m.publisher ? `<dc:publisher>${escapeXml(m.publisher)}</dc:publisher>` : ''}
+    ${m.genre ? `<dc:subject>${escapeXml(m.genre)}</dc:subject>` : ''}
+    ${m.synopsis ? `<dc:description>${escapeXml(m.synopsis)}</dc:description>` : ''}
+    <meta property="dcterms:modified">${new Date().toISOString().replace(/\.\d+Z$/, 'Z')}</meta>
+    ${coverMetaTag}
+  </metadata>
+  <manifest>
+    ${manifestItems.join('\n    ')}
+  </manifest>
+  <spine toc="ncx">
+    ${spineItems.join('\n    ')}
+  </spine>
+</package>`;
+      oebps.file('content.opf', contentOpf);
+
+      // Hasilkan dan unduh file .epub
+      try {
+        showToast('Merakit file .epub...', 'info');
+        const blob = await zip.generateAsync({
+          type: 'blob',
+          mimeType: 'application/epub+zip'
+        });
+        const fileName = `${(m.title || 'buku-epub').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.epub`;
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = fileName;
+        link.click();
+        showToast(`Berhasil mengunduh ${fileName}!`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Terjadi kesalahan saat membuat file EPUB.', 'error');
+      }
+    });
+
+    function serializeToStrictXhtml(containerEl) {
+      const serializer = new XMLSerializer();
+      let out = '';
+      containerEl.childNodes.forEach(node => {
+        let str = serializer.serializeToString(node);
+        str = str.replace(/ xmlns="http:\/\/www\.w3\.org\/1999\/xhtml"/g, '');
+        out += str + '\n';
+      });
+      return out;
+    }
+
+    // =========================================================================
+    // 19. INISIALISASI SAAT HALAMAN DIBUKA
+    // =========================================================================
+    async function bootApp() {
+      await openLocalDB();
+      books = await idbGetAllBooks();
+
+      if (!books || books.length === 0) {
+        const defaultBook = createDefaultBook();
+        books = [defaultBook];
+        await idbSaveBook(defaultBook);
+      }
+
+      const savedBookId = await idbGetSetting('lastBookId');
+      currentBookId = books.some(b => b.id === savedBookId) ? savedBookId : books[0].id;
+      const activeBook = getCurrentBook();
+      currentChapterId = activeBook.chapters[0]?.id || null;
+
+      renderBookSelector();
+      recalculateAllFootnotes();
+      populateIdentityForm();
+      renderChapterList();
+      loadChapterIntoEditor(currentChapterId);
+      updateStatsDisplay();
+
+      // Pulihkan koneksi cloud jika sebelumnya pernah diatur
+      const savedRoom = await idbGetSetting('syncRoomCode');
+      if (savedRoom) {
+        document.getElementById('syncRoomCodeInput').value = savedRoom;
+        initFirebaseConnection(savedRoom);
+      } else if (!navigator.onLine) {
+        updateSyncStatusUI('offline', 'Tersimpan Lokal (Offline)');
+      }
+    }
+
+    bootApp();
+  </script>
+</body>
+</html>
