@@ -238,25 +238,25 @@
             <select id="bookSelector" aria-label="Pilih Buku" class="text-xs text-slate-600 bg-transparent font-medium truncate max-w-[160px] sm:max-w-[260px] focus:outline-none cursor-pointer hover:text-brand-600">
             </select>
             <button id="btnNewBook" title="Buat Buku Baru" class="text-[11px] text-brand-600 hover:bg-brand-50 px-1.5 py-0.5 rounded font-semibold">
-              + Buku
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Tombol Aksi Global: Sinkronisasi Cloud, Cadangkan, & Unduh EPUB -->
+      <!-- Tombol Aksi Global: Impor EPUB, Sinkronisasi Cloud, Cadangkan, & Unduh EPUB -->
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        <button id="btnCloudModal" class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium flex items-center gap-1.5 transition" title="Sinkronisasi PC & HP">
+        <label class="px-2.5 sm:px-3.5 py-2 rounded-lg border border-brand-200 bg-brand-50/80 hover:bg-brand-100 text-brand-700 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition cursor-pointer" title="Buka & Edit File .EPUB">
+          <i class="fa-solid fa-file-import"></i>
+          <span>Impor EPUB</span>
+          <input type="file" id="epubImportInput" accept=".epub,application/epub+zip" class="hidden" />
+        </label>
+
+        <button id="btnCloudModal" class="px-2.5 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium flex items-center gap-1.5 transition" title="Sinkronisasi PC, Tablet & HP">
           <i class="fa-solid fa-cloud text-brand-600"></i>
           <span class="hidden md:inline">Sinkron PC/HP</span>
         </button>
 
-        <button id="btnBackupModal" class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium flex items-center gap-1.5 transition" title="Cadangkan atau Pulihkan File JSON">
+        <button id="btnBackupModal" class="px-2.5 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium flex items-center gap-1.5 transition" title="Cadangkan atau Pulihkan File JSON">
           <i class="fa-solid fa-floppy-disk text-slate-500"></i>
           <span class="hidden lg:inline">Cadangkan</span>
         </button>
 
-        <button id="btnExportEpub" class="px-3 sm:px-4 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 shadow-xs transition cursor-pointer">
+        <button id="btnExportEpub" class="px-3 sm:px-4 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 shadow-xs transition cursor-pointer">
           <i class="fa-solid fa-file-export"></i>
           <span>Unduh EPUB</span>
         </button>
@@ -304,6 +304,10 @@
             <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Informasi ini akan otomatis dimasukkan ke halaman sampul, metadata e-reader, dan daftar isi EPUB.</p>
           </div>
           <div class="flex items-center gap-2">
+            <label class="px-3 py-1.5 rounded-lg text-xs font-semibold text-brand-700 bg-brand-50 hover:bg-brand-100 border border-brand-200 transition cursor-pointer">
+              <i class="fa-solid fa-file-import mr-1"></i> Impor dari .EPUB
+              <input type="file" id="epubImportInputSecondary" accept=".epub,application/epub+zip" class="hidden" />
+            </label>
             <button id="btnDeleteCurrentBook" class="px-3 py-1.5 rounded-lg text-xs font-medium text-rose-600 hover:bg-rose-50 border border-rose-200 transition">
               <i class="fa-solid fa-trash-can mr-1"></i> Hapus Buku Ini
             </button>
@@ -547,18 +551,9 @@
 
           <!-- Sisipkan Gambar / Ilustrasi -->
           <div class="px-1.5 border-r border-slate-200 shrink-0">
-            <label class="tb-btn-label cursor-pointer" title="Sisipkan Ilustrasi / Gambar di Posisi Kursor">
+            <button type="button" id="btnOpenImageModal" class="tb-btn-label" title="Sisipkan Ilustrasi / Gambar di Posisi Kursor">
               <i class="fa-regular fa-image text-emerald-600"></i>
               <span>Gambar</span>
-              <input type="file" id="storyImageInput" accept="image/*" class="hidden" />
-            </label>
-          </div>
-
-          <!-- Catatan Kaki Otomatis -->
-          <div class="pl-1.5 shrink-0">
-            <button type="button" id="btnAddFootnote" class="tb-btn-label bg-amber-50/80 hover:bg-amber-100 text-amber-900 border-amber-200" title="Sisipkan Catatan Kaki Otomatis">
-              <i class="fa-solid fa-superscript text-amber-600"></i>
-              <span>Catatan Kaki</span>
             </button>
           </div>
         </div>
@@ -671,112 +666,112 @@
         <div id="htmlViewWrapper" class="hidden">
           <div class="bg-slate-900 rounded-2xl p-4 sm:p-6 shadow-md">
             <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-800">
-              <span class="text-xs font-mono text-slate-400">Kode XHTML Bab (Otomatis sinkron dengan Tampilan Word)</span>
-              <button type="button" onclick="formatHtmlSource()" class="text-xs text-indigo-400 hover:text-indigo-300 font-medium">
-                <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Rapikan Kode
-              </button>
-            </div>
-            <textarea id="htmlSourceEditor" rows="22" class="w-full bg-slate-950 text-emerald-300 font-mono text-xs sm:text-sm p-4 rounded-xl border border-slate-800 focus:border-brand-500 outline-none leading-relaxed"></textarea>
-          </div>
-        </div>
-
-        <!-- Status Bar Bawah ala Microsoft Word -->
-        <div class="mt-3 px-4 py-2 bg-white rounded-xl border border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-          <div class="flex items-center gap-4">
-            <span>Bab ini: <strong id="footerChapterWords" class="text-slate-800">0</strong> kata</span>
-            <span>Karakter: <strong id="footerChapterChars" class="text-slate-800">0</strong></span>
-            <span>Total Buku: <strong id="footerBookWords" class="text-slate-800">0</strong> kata</span>
-          </div>
-          <div class="flex items-center gap-2">
-            <button type="button" id="btnPrevChapter" class="px-2.5 py-1 rounded-lg hover:bg-slate-100 text-slate-700 font-medium disabled:opacity-40">
-              <i class="fa-solid fa-chevron-left mr-1"></i>Bab Sebelumnya
-            </button>
-            <button type="button" id="btnNextChapter" class="px-2.5 py-1 rounded-lg hover:bg-slate-100 text-slate-700 font-medium disabled:opacity-40">
-              Bab Berikutnya<i class="fa-solid fa-chevron-right ml-1"></i>
-            </button>
-          </div>
-        </div>
-      </div>
-    </section>
-
-  </main>
-
-  <!-- ==================== MODAL CATATAN KAKI ==================== -->
-  <div id="footnoteModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+  <!-- ==================== MODAL SISIPKAN ILUSTRASI CERITA ==================== -->
+  <div id="insertImageModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-xl border border-slate-200">
       <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-        <h3 id="footnoteModalTitle" class="text-base font-bold text-slate-900">Tambah Catatan Kaki</h3>
-        <button onclick="closeFootnoteModal()" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark"></i></button>
-      </div>
-      <div class="mt-4">
-        <p class="text-xs text-slate-500 mb-2">Nomor catatan kaki akan dihitung otomatis berurutan dari Bab 1 sampai Bab terakhir.</p>
-        <textarea id="footnoteTextInput" rows="4" placeholder="Tulis isi penjelasan atau referensi catatan kaki di sini..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-brand-500 text-sm outline-none"></textarea>
-      </div>
-      <div class="mt-4 flex items-center justify-end gap-2">
-        <button onclick="closeFootnoteModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">Batal</button>
-        <button id="btnSaveFootnote" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold">Simpan Catatan Kaki</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ==================== MODAL SINKRONISASI CLOUD (PC & HP) ==================== -->
-  <div id="cloudModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-xl border border-slate-200 max-h-[90vh] overflow-y-auto">
-      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
         <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
-          <i class="fa-solid fa-cloud-arrow-up text-brand-600"></i>
-          <span>Sinkronisasi Antar Perangkat (PC & HP)</span>
+          <i class="fa-regular fa-image text-emerald-600"></i>
+          <span>Sisipkan Ilustrasi Cerita</span>
         </h3>
-        <button onclick="closeModal('cloudModal')" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark"></i></button>
+        <button onclick="closeModal('insertImageModal')" class="p-1.5 text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark"></i></button>
       </div>
+      <div class="mt-4 space-y-4 text-xs sm:text-sm">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">1. Pilih Gambar dari Perangkat</label>
+          <label class="w-full py-3 px-4 rounded-xl border-2 border-dashed border-slate-300 hover:border-brand-500 bg-slate-50 text-slate-700 text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer transition">
+            <i class="fa-solid fa-upload text-brand-600"></i>
+            <span id="modalImageFileName">Ketuk untuk memilih gambar (JPG / PNG / WebP)</span>
+            <input type="file" id="storyImageInput" accept="image/*" class="hidden" />
+          </label>
+        </div>
 
-      <div class="mt-4 space-y-4 text-xs sm:text-sm text-slate-600">
-        <div class="p-3.5 rounded-xl bg-brand-50/70 border border-brand-100 text-slate-700">
-          <p class="font-semibold text-brand-900 mb-1">Cara Menghubungkan PC & HP Secara Otomatis:</p>
-          <p class="text-xs leading-relaxed">Aplikasi ini selalu menyimpan naskah secara <strong>100% offline</strong> di perangkat Anda. Untuk menyinkronkan buku antar PC dan HP, cukup gunakan <strong>Kode Ruang Sinkronisasi</strong> yang sama di kedua perangkat.</p>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">2. Ukuran Lebar</label>
+            <select id="modalImageWidth" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm outline-none">
+              <option value="30%">Kecil (30%)</option>
+              <option value="50%">Sedang (50%)</option>
+              <option value="75%" selected>Besar (75%)</option>
+              <option value="100%">Penuh (100%)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">3. Posisi Gambar</label>
+            <select id="modalImageAlign" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm outline-none">
+              <option value="center" selected>Rata Tengah</option>
+              <option value="left">Rata Kiri</option>
+              <option value="right">Rata Kanan</option>
+            </select>
+          </div>
         </div>
 
         <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">Kode Ruang Sinkronisasi Anda</label>
-          <div class="flex items-center gap-2">
-            <input type="text" id="syncRoomCodeInput" placeholder="Contoh: naskah-novel-ku-2026" class="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 font-mono text-xs sm:text-sm outline-none focus:border-brand-500" />
-            <button id="btnCopySyncCode" class="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold shrink-0" title="Salin Kode">
-              <i class="fa-regular fa-copy"></i> Salin
-            </button>
-          </div>
-          <p class="text-[11px] text-slate-400 mt-1">Masukkan kode yang sama di HP maupun PC lalu klik "Hubungkan & Sinkronkan".</p>
+          <label class="block text-xs font-bold text-slate-700 mb-1">4. Keterangan / Caption (Opsional)</label>
+          <input type="text" id="modalImageCaption" placeholder="Contoh: Ilustrasi 1.1 — Peta Pelabuhan Lama" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:border-brand-500 text-xs sm:text-sm outline-none" />
         </div>
-
-        <div id="cloudStatusMessage" class="text-xs p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-600">
-          Status: Mode Offline Lokal Aktif.
-        </div>
-
-        <div class="flex flex-wrap items-center justify-end gap-2 pt-2">
-          <button id="btnDisconnectCloud" class="hidden px-3.5 py-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold">Putuskan Cloud</button>
-          <button id="btnConnectCloud" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold">
-            <i class="fa-solid fa-rotate mr-1"></i> Hubungkan & Sinkronkan
-          </button>
-        </div>
+      </div>
+      <div class="mt-5 flex items-center justify-end gap-2">
+        <button onclick="closeModal('insertImageModal')" class="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">Batal</button>
+        <button id="btnConfirmInsertImage" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold">Sisipkan ke Naskah</button>
       </div>
     </div>
   </div>
 
-  <!-- ==================== MODAL CADANGKAN / PULIHKAN JSON ==================== -->
-  <div id="backupModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-xl border border-slate-200">
+  <!-- ==================== MODAL KONFIRMASI IMPOR FILE .EPUB ==================== -->
+  <div id="importEpubModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-xl border border-slate-200">
       <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-        <h3 class="text-base font-bold text-slate-900">Cadangkan & Pulihkan Proyek</h3>
-        <button onclick="closeModal('backupModal')" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark"></i></button>
+        <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+          <i class="fa-solid fa-book-medical text-brand-600"></i>
+          <span>Konfirmasi Impor File EPUB</span>
+        </h3>
+        <button onclick="closeImportEpubModal()" class="p-1.5 text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark"></i></button>
       </div>
-      <div class="mt-4 space-y-4 text-xs sm:text-sm text-slate-600">
-        <p class="text-xs leading-relaxed">Unduh salinan cadangan buku Anda dalam format <code>.json</code> (termasuk sampul, seluruh bab, ilustrasi, dan catatan kaki) atau pulihkan dari file cadangan.</p>
-        <button id="btnDownloadJsonBackup" class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center justify-center gap-2">
-          <i class="fa-solid fa-download"></i> Unduh Cadangan Buku (.JSON)
-        </button>
-        <label class="w-full py-2.5 px-4 rounded-xl border-2 border-dashed border-slate-300 hover:border-brand-500 text-slate-700 text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer transition">
-          <i class="fa-solid fa-upload"></i> Pulihkan dari File (.JSON)
-          <input type="file" id="jsonRestoreInput" accept=".json,application/json" class="hidden" />
-        </label>
+
+      <div id="importProgressBox" class="py-8 text-center space-y-3">
+        <div class="w-10 h-10 border-4 border-brand-200 border-t-brand-600 rounded-full animate-spin mx-auto"></div>
+        <p id="importProgressText" class="text-sm font-semibold text-slate-700">Membaca arsip file .epub...</p>
+      </div>
+
+      <div id="importSummaryBox" class="hidden mt-4 space-y-4">
+        <div class="flex items-start gap-4 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+          <div class="w-16 h-24 rounded-lg bg-slate-200 overflow-hidden shrink-0 flex items-center justify-center border border-slate-300">
+            <img id="importPreviewCover" src="" alt="Sampul" class="hidden w-full h-full object-cover" />
+            <i id="importNoCoverIcon" class="fa-solid fa-book text-slate-400 text-xl"></i>
+          </div>
+          <div class="min-w-0 flex-1 text-xs sm:text-sm space-y-1">
+            <div class="font-bold text-slate-900 text-sm sm:text-base truncate" id="importPreviewTitle">Judul Buku</div>
+            <div class="text-slate-600 truncate">Penulis: <strong id="importPreviewAuthor">-</strong></div>
+            <div class="flex flex-wrap gap-2 pt-1 text-xs">
+              <span class="px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-800 font-semibold"><span id="importPreviewChapters">0</span> Bab</span>
+              <span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-semibold"><span id="importPreviewImages">0</span> Ilustrasi</span>
+              <span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 font-semibold"><span id="importPreviewFootnotes">0</span> Catatan Kaki</span>
+            </div>
+          </div>
+        </div>
+
+        <p class="text-xs text-slate-600 leading-relaxed">
+          Pilih cara memuat buku ini ke dalam editor:
+        </p>
+
+        <div class="space-y-2.5">
+          <button id="btnImportReplaceProject" class="w-full p-3.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-left transition flex items-center justify-between gap-3 cursor-pointer">
+            <div>
+              <div class="text-xs sm:text-sm font-bold">Ganti Proyek Saat Ini</div>
+              <div class="text-[11px] text-indigo-100 mt-0.5">Otomatis menyimpan cadangan proyek lama Anda, lalu membuka buku EPUB ini secara utuh.</div>
+            </div>
+            <i class="fa-solid fa-arrow-right shrink-0"></i>
+          </button>
+
+          <button id="btnImportAppendChapters" class="w-full p-3.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-800 text-left transition flex items-center justify-between gap-3 cursor-pointer">
+            <div>
+              <div class="text-xs sm:text-sm font-bold">Tambahkan Bab ke Proyek Ini</div>
+              <div class="text-[11px] text-slate-500 mt-0.5">Menggabungkan seluruh bab dan catatan kaki dari EPUB ke akhir buku yang sedang aktif.</div>
+            </div>
+            <i class="fa-solid fa-plus shrink-0 text-brand-600"></i>
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -784,7 +779,7 @@
   <!-- ==================== TOAST / NOTIFIKASI HALUS ==================== -->
   <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
-  <!-- Styling Tambahan untuk Tombol Toolbar -->
+  <!-- Styling Tambahan untuk Tombol Toolbar (Nyaman Sentuh di Tablet) -->
   <style>
     .nav-tab {
       color: #475569;
@@ -799,14 +794,14 @@
       box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
     }
     .tb-btn {
-      width: 34px;
-      height: 34px;
-      border-radius: 0.5rem;
+      min-width: 38px;
+      height: 38px;
+      border-radius: 0.55rem;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       color: #334155;
-      font-size: 0.85rem;
+      font-size: 0.9rem;
       transition: all 0.12s ease;
       cursor: pointer;
     }
@@ -820,13 +815,13 @@
       box-shadow: inset 0 0 0 1px #C7D2FE;
     }
     .tb-btn-label {
-      height: 34px;
-      padding: 0 10px;
-      border-radius: 0.5rem;
+      height: 38px;
+      padding: 0 12px;
+      border-radius: 0.55rem;
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      font-size: 0.75rem;
+      font-size: 0.78rem;
       font-weight: 600;
       color: #334155;
       border: 1px solid transparent;
@@ -1916,39 +1911,66 @@
     // =========================================================================
     // 13. SISIPKAN & ATUR GAMBAR / ILUSTRASI CERITA (TANPA CODING)
     // =========================================================================
+    let pendingModalImageDataUrl = '';
+
+    document.getElementById('btnOpenImageModal').addEventListener('click', () => {
+      saveSelection();
+      pendingModalImageDataUrl = '';
+      document.getElementById('modalImageFileName').textContent = 'Ketuk untuk memilih gambar (JPG / PNG / WebP)';
+      document.getElementById('modalImageCaption').value = '';
+      document.getElementById('modalImageWidth').value = '75%';
+      document.getElementById('modalImageAlign').value = 'center';
+      document.getElementById('insertImageModal').classList.remove('hidden');
+    });
+
     document.getElementById('storyImageInput').addEventListener('change', async (e) => {
       const file = e.target.files[0];
       if (!file) return;
       try {
-        const dataUrl = await compressImageFile(file, 960, 0.84);
-        restoreSelection();
-
-        const fig = document.createElement('figure');
-        fig.className = 'story-figure align-center';
-        fig.style.width = '70%';
-        fig.setAttribute('contenteditable', 'false');
-
-        const img = document.createElement('img');
-        img.src = dataUrl;
-        img.alt = 'Ilustrasi cerita';
-
-        const cap = document.createElement('figcaption');
-        cap.textContent = '';
-
-        fig.appendChild(img);
-        fig.appendChild(cap);
-
-        const nextPara = document.createElement('p');
-        nextPara.innerHTML = '<br>';
-
-        insertBlockAtCursor(fig, nextPara);
-        selectImageFigure(fig);
-        syncWordToState();
-        showToast('Ilustrasi berhasil disisipkan!', 'success');
+        document.getElementById('modalImageFileName').textContent = 'Memproses gambar...';
+        pendingModalImageDataUrl = await compressImageFile(file, 960, 0.84);
+        document.getElementById('modalImageFileName').textContent = `Siap: ${file.name}`;
       } catch (err) {
-        showToast('Gagal memuat gambar ilustrasi.', 'error');
+        showToast('Gagal membaca file gambar.', 'error');
+        document.getElementById('modalImageFileName').textContent = 'Gagal memuat gambar, coba lagi';
       }
       e.target.value = '';
+    });
+
+    document.getElementById('btnConfirmInsertImage').addEventListener('click', () => {
+      if (!pendingModalImageDataUrl) {
+        showToast('Pilih gambar terlebih dahulu.', 'warn');
+        return;
+      }
+      const widthVal = document.getElementById('modalImageWidth').value || '75%';
+      const alignVal = document.getElementById('modalImageAlign').value || 'center';
+      const captionVal = document.getElementById('modalImageCaption').value.trim();
+
+      restoreSelection();
+
+      const fig = document.createElement('figure');
+      fig.className = `story-figure align-${alignVal}`;
+      fig.style.width = widthVal;
+      fig.setAttribute('contenteditable', 'false');
+
+      const img = document.createElement('img');
+      img.src = pendingModalImageDataUrl;
+      img.alt = captionVal || 'Ilustrasi cerita';
+
+      const cap = document.createElement('figcaption');
+      cap.textContent = captionVal;
+
+      fig.appendChild(img);
+      fig.appendChild(cap);
+
+      const nextPara = document.createElement('p');
+      nextPara.innerHTML = '<br>';
+
+      insertBlockAtCursor(fig, nextPara);
+      selectImageFigure(fig);
+      syncWordToState();
+      closeModal('insertImageModal');
+      showToast('Ilustrasi berhasil disisipkan!', 'success');
     });
 
     // Klik gambar di dalam kertas untuk memunculkan kontrol visual ukuran & posisi
@@ -2021,7 +2043,521 @@
     };
 
     // =========================================================================
-    // 14. DIALOG TAMBAH / EDIT CATATAN KAKI OTOMATIS
+    // 18. MESIN IMPOR FILE .EPUB LENGKAP (100% DI BROWSER TANPA SERVER)
+    // =========================================================================
+    let parsedEpubCandidate = null;
+
+    function resolveEpubRelativePath(baseFilePath, relativePath) {
+      if (!relativePath) return '';
+      const cleanRel = decodeURIComponent(relativePath.split('#')[0].split('?')[0]).trim();
+      if (!cleanRel) return '';
+      if (cleanRel.startsWith('/')) return cleanRel.slice(1);
+      const stack = baseFilePath.split('/');
+      stack.pop(); // buang nama file
+      for (const part of cleanRel.split('/')) {
+        if (part === '.' || part === '') continue;
+        if (part === '..') stack.pop();
+        else stack.push(part);
+      }
+      return stack.join('/');
+    }
+
+    function findZipFileCaseInsensitive(zip, targetPath) {
+      if (!targetPath) return null;
+      const direct = zip.file(targetPath);
+      if (direct) return direct;
+      const lowerTarget = targetPath.toLowerCase();
+      const matchedName = Object.keys(zip.files).find(name => !zip.files[name].dir && name.toLowerCase() === lowerTarget);
+      return matchedName ? zip.file(matchedName) : null;
+    }
+
+    function guessMimeFromPath(path) {
+      const ext = (path.split('.').pop() || '').toLowerCase();
+      if (ext === 'png') return 'image/png';
+      if (ext === 'gif') return 'image/gif';
+      if (ext === 'webp') return 'image/webp';
+      if (ext === 'svg') return 'image/svg+xml';
+      return 'image/jpeg';
+    }
+
+    async function extractZipImageAsDataUrl(zip, zipPath, fallbackMime) {
+      const fileEntry = findZipFileCaseInsensitive(zip, zipPath);
+      if (!fileEntry) return '';
+      const base64 = await fileEntry.async('base64');
+      const mime = fallbackMime && fallbackMime.startsWith('image/') ? fallbackMime : guessMimeFromPath(zipPath);
+      return `data:${mime};base64,${base64}`;
+    }
+
+    function getXmlElementsByLocalName(docNode, localName) {
+      const results = [];
+      const all = docNode.getElementsByTagName('*');
+      for (let i = 0; i < all.length; i++) {
+        if (all[i].localName === localName) results.push(all[i]);
+      }
+      return results;
+    }
+
+    function normalizeImportedChapterDom(bodyEl, footnotesMap) {
+      // 1. Kumpulkan teks catatan kaki dari elemen <aside epub:type="footnote"> atau blok catatan kaki
+      const asideNotesById = {};
+      bodyEl.querySelectorAll('aside, [epub\\:type="footnote"], [epub\\:type="rearnote"]').forEach(aside => {
+        const id = aside.getAttribute('id');
+        if (id) {
+          const clone = aside.cloneNode(true);
+          clone.querySelectorAll('a[href^="#"]').forEach(backLink => {
+            if (backLink.textContent.trim().length <= 12) backLink.remove();
+          });
+          asideNotesById[id] = clone.textContent.replace(/\s+/g, ' ').trim();
+        }
+        aside.remove();
+      });
+
+      // 2. Ubah tautan noteref menjadi <sup class="fn-ref"> milik EPUB Studio
+      bodyEl.querySelectorAll('a').forEach(a => {
+        const epubType = a.getAttribute('epub:type') || a.getAttribute('role') || '';
+        const href = a.getAttribute('href') || '';
+        const isSupParent = a.parentElement && a.parentElement.tagName === 'SUP';
+        if (epubType.includes('noteref') || epubType.includes('doc-noteref') || (href.startsWith('#') && isSupParent)) {
+          const targetId = href.replace(/^#/, '');
+          const fnText = asideNotesById[targetId] || `Catatan kaki (${a.textContent.trim() || targetId})`;
+          const newFnId = generateId('fn');
+          footnotesMap[newFnId] = fnText;
+
+          const sup = document.createElement('sup');
+          sup.className = 'fn-ref';
+          sup.setAttribute('data-fn-id', newFnId);
+          sup.setAttribute('contenteditable', 'false');
+          sup.textContent = '[?]';
+
+          if (isSupParent) a.parentElement.replaceWith(sup);
+          else a.replaceWith(sup);
+        }
+      });
+
+      // 3. Normalisasi elemen <hr> menjadi pemisah adegan EPUB Studio
+      bodyEl.querySelectorAll('hr').forEach(hr => {
+        const sep = document.createElement('div');
+        sep.className = 'scene-break line-style';
+        sep.setAttribute('contenteditable', 'false');
+        hr.replaceWith(sep);
+      });
+
+      // 4. Normalisasi <blockquote> menjadi kutipan sastra
+      bodyEl.querySelectorAll('blockquote').forEach(bq => {
+        bq.classList.add('literary-quote');
+      });
+
+      // 5. Normalisasi gambar standalone menjadi <figure class="story-figure align-center">
+      bodyEl.querySelectorAll('img').forEach(img => {
+        if (img.closest('figure')) {
+          const fig = img.closest('figure');
+          fig.classList.add('story-figure', 'align-center');
+          fig.style.width = fig.style.width || '75%';
+          fig.setAttribute('contenteditable', 'false');
+          return;
+        }
+        const fig = document.createElement('figure');
+        fig.className = 'story-figure align-center';
+        fig.style.width = '75%';
+        fig.setAttribute('contenteditable', 'false');
+
+        const newImg = document.createElement('img');
+        newImg.src = img.getAttribute('src') || '';
+        newImg.alt = img.getAttribute('alt') || 'Ilustrasi cerita';
+
+        const cap = document.createElement('figcaption');
+        cap.textContent = img.getAttribute('title') || '';
+
+        fig.appendChild(newImg);
+        fig.appendChild(cap);
+
+        const parentP = img.closest('p, div');
+        if (parentP && parentP !== bodyEl && parentP.textContent.trim() === '') {
+          parentP.replaceWith(fig);
+        } else {
+          img.replaceWith(fig);
+        }
+      });
+
+      // 6. Hapus tag berbahaya atau heading judul bab yang duplikat di baris pertama
+      bodyEl.querySelectorAll('script, style, link, meta, title').forEach(el => el.remove());
+      const firstChild = bodyEl.firstElementChild;
+      if (firstChild && (firstChild.tagName === 'H1' || firstChild.tagName === 'H2')) {
+        firstChild.remove();
+      }
+
+      // 7. Pastikan blok konten di level atas berbentuk <p>, <figure>, <blockquote>, atau .scene-break
+      const outContainer = document.createElement('div');
+      Array.from(bodyEl.childNodes).forEach(node => {
+        if (node.nodeType === Node.TEXT_NODE) {
+          const txt = node.textContent.trim();
+          if (txt) {
+            const p = document.createElement('p');
+            p.textContent = txt;
+            outContainer.appendChild(p);
+          }
+          return;
+        }
+        if (node.nodeType !== Node.ELEMENT_NODE) return;
+
+        const tag = node.tagName.toUpperCase();
+        if (tag === 'P' || tag === 'BLOCKQUOTE' || tag === 'FIGURE' || node.classList.contains('scene-break')) {
+          outContainer.appendChild(node.cloneNode(true));
+        } else if (tag === 'H1' || tag === 'H2' || tag === 'H3' || tag === 'H4') {
+          const p = document.createElement('p');
+          p.className = 'no-indent';
+          p.style.textAlign = 'center';
+          const strong = document.createElement('strong');
+          strong.textContent = node.textContent.trim();
+          p.appendChild(strong);
+          outContainer.appendChild(p);
+        } else if (tag === 'DIV' || tag === 'SECTION' || tag === 'ARTICLE') {
+          // Ekstrak paragraf/gambar di dalam wrapper section/div
+          const innerBlocks = node.querySelectorAll('p, figure, blockquote, .scene-break');
+          if (innerBlocks.length > 0) {
+            innerBlocks.forEach(blk => outContainer.appendChild(blk.cloneNode(true)));
+          } else if (node.textContent.trim()) {
+            const p = document.createElement('p');
+            p.innerHTML = node.innerHTML;
+            outContainer.appendChild(p);
+          }
+        } else if (tag === 'UL' || tag === 'OL') {
+          node.querySelectorAll('li').forEach(li => {
+            const p = document.createElement('p');
+            p.className = 'no-indent';
+            p.innerHTML = `• ${li.innerHTML}`;
+            outContainer.appendChild(p);
+          });
+        }
+      });
+
+      return outContainer.innerHTML || '<p><br></p>';
+    }
+
+    async function handleEpubFileSelected(file) {
+      if (!file) return;
+      if (typeof JSZip === 'undefined') {
+        showToast('Library JSZip belum siap. Pastikan koneksi aktif saat pertama kali memuat halaman.', 'error');
+        return;
+      }
+
+      parsedEpubCandidate = null;
+      document.getElementById('importProgressBox').classList.remove('hidden');
+      document.getElementById('importSummaryBox').classList.add('hidden');
+      document.getElementById('importProgressText').textContent = 'Membuka paket arsip .epub...';
+      document.getElementById('importEpubModal').classList.remove('hidden');
+
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        const zip = await JSZip.loadAsync(arrayBuffer);
+        const parser = new DOMParser();
+
+        // 1. Baca META-INF/container.xml untuk mencari lokasi file .opf
+        const containerFile = findZipFileCaseInsensitive(zip, 'META-INF/container.xml');
+        if (!containerFile) throw new Error('File META-INF/container.xml tidak ditemukan di dalam EPUB.');
+
+        const containerXml = parser.parseFromString(await containerFile.async('text'), 'application/xml');
+        const rootfileEl = containerXml.querySelector('rootfile');
+        const opfPath = rootfileEl ? rootfileEl.getAttribute('full-path') : '';
+        const opfFile = findZipFileCaseInsensitive(zip, opfPath);
+        if (!opfFile) throw new Error('File paket .opf tidak ditemukan di dalam arsip.');
+
+        document.getElementById('importProgressText').textContent = 'Membaca identitas & sampul buku...';
+        const opfDoc = parser.parseFromString(await opfFile.async('text'), 'application/xml');
+
+        // 2. Ekstrak Metadata
+        const getMetaText = (localName) => {
+          const els = getXmlElementsByLocalName(opfDoc, localName);
+          return els.length > 0 ? (els[0].textContent || '').trim() : '';
+        };
+
+        const titleEls = getXmlElementsByLocalName(opfDoc, 'title');
+        const bookTitle = titleEls[0]?.textContent?.trim() || file.name.replace(/\.epub$/i, '');
+        const bookSubtitle = titleEls[1]?.textContent?.trim() || '';
+        const bookAuthor = getMetaText('creator') || 'Penulis';
+        const bookPublisher = getMetaText('publisher') || '';
+        const bookLanguage = (getMetaText('language') || 'id').split('-')[0].toLowerCase();
+        const rawDate = getMetaText('date');
+        const bookYear = (rawDate.match(/\d{4}/) || [''])[0];
+        const bookIsbn = getMetaText('identifier').replace(/^urn:(uuid|isbn):/i, '');
+        const bookGenre = getMetaText('subject') || '';
+        const bookSynopsis = getMetaText('description') || '';
+
+        // 3. Petakan Manifest (<item id="..." href="..." media-type="..." properties="..."/>)
+        const manifestById = {};
+        const manifestByHref = {};
+        const manifestItems = getXmlElementsByLocalName(opfDoc, 'item');
+        manifestItems.forEach(item => {
+          const id = item.getAttribute('id') || '';
+          const href = item.getAttribute('href') || '';
+          const mediaType = item.getAttribute('media-type') || '';
+          const properties = item.getAttribute('properties') || '';
+          const fullZipPath = resolveEpubRelativePath(opfPath, href);
+          const entry = { id, href, fullZipPath, mediaType, properties };
+          manifestById[id] = entry;
+          manifestByHref[fullZipPath.toLowerCase()] = entry;
+        });
+
+        // 4. Cari & Ekstrak Gambar Sampul
+        let coverDataUrl = '';
+        let coverManifest = manifestItems
+          .map(el => manifestById[el.getAttribute('id')])
+          .find(m => m && m.properties.includes('cover-image'));
+
+        if (!coverManifest) {
+          const metaCover = Array.from(opfDoc.getElementsByTagName('meta')).find(m => m.getAttribute('name') === 'cover');
+          const coverId = metaCover ? metaCover.getAttribute('content') : '';
+          if (coverId && manifestById[coverId]) coverManifest = manifestById[coverId];
+        }
+
+        if (!coverManifest) {
+          coverManifest = Object.values(manifestById).find(m =>
+            m.mediaType.startsWith('image/') && /cover|sampul/i.test(`${m.id} ${m.href}`)
+          );
+        }
+
+        if (coverManifest) {
+          coverDataUrl = await extractZipImageAsDataUrl(zip, coverManifest.fullZipPath, coverManifest.mediaType);
+        }
+
+        // 5. Baca Judul Bab dari nav.xhtml atau toc.ncx
+        const tocTitleByPath = {};
+        const navManifest = Object.values(manifestById).find(m => m.properties.includes('nav'));
+        if (navManifest) {
+          const navFile = findZipFileCaseInsensitive(zip, navManifest.fullZipPath);
+          if (navFile) {
+            const navDoc = parser.parseFromString(await navFile.async('text'), 'text/html');
+            navDoc.querySelectorAll('nav a[href]').forEach(a => {
+              const targetPath = resolveEpubRelativePath(navManifest.fullZipPath, a.getAttribute('href'));
+              const label = a.textContent.replace(/\s+/g, ' ').trim();
+              if (targetPath && label && !tocTitleByPath[targetPath.toLowerCase()]) {
+                tocTitleByPath[targetPath.toLowerCase()] = label;
+              }
+            });
+          }
+        }
+
+        const ncxManifest = Object.values(manifestById).find(m => m.mediaType === 'application/x-dtbncx+xml');
+        if (ncxManifest) {
+          const ncxFile = findZipFileCaseInsensitive(zip, ncxManifest.fullZipPath);
+          if (ncxFile) {
+            const ncxDoc = parser.parseFromString(await ncxFile.async('text'), 'application/xml');
+            getXmlElementsByLocalName(ncxDoc, 'navPoint').forEach(np => {
+              const labelEl = getXmlElementsByLocalName(np, 'text')[0];
+              const contentEl = getXmlElementsByLocalName(np, 'content')[0];
+              if (labelEl && contentEl) {
+                const targetPath = resolveEpubRelativePath(ncxManifest.fullZipPath, contentEl.getAttribute('src'));
+                const label = labelEl.textContent.replace(/\s+/g, ' ').trim();
+                if (targetPath && label && !tocTitleByPath[targetPath.toLowerCase()]) {
+                  tocTitleByPath[targetPath.toLowerCase()] = label;
+                }
+              }
+            });
+          }
+        }
+
+        // 6. Baca Urutan Spine & Ekstrak Seluruh Bab Cerita
+        const itemrefs = getXmlElementsByLocalName(opfDoc, 'itemref');
+        const importedChapters = [];
+        let totalImportedImages = 0;
+        let totalImportedFootnotes = 0;
+
+        for (let i = 0; i < itemrefs.length; i++) {
+          const idref = itemrefs[i].getAttribute('idref');
+          const item = manifestById[idref];
+          if (!item || !item.mediaType.includes('html')) continue;
+          if (item.properties.includes('nav')) continue; // Lewati daftar isi murni
+
+          document.getElementById('importProgressText').textContent = `Memproses bagian ${i + 1} dari ${itemrefs.length}...`;
+          const chapZipFile = findZipFileCaseInsensitive(zip, item.fullZipPath);
+          if (!chapZipFile) continue;
+
+          const rawXhtml = await chapZipFile.async('text');
+          const chapDoc = parser.parseFromString(rawXhtml, 'text/html');
+          const bodyEl = chapDoc.body;
+          if (!bodyEl) continue;
+
+          // Ubah <svg><image xlink:href="..."/></svg> menjadi <img> biasa agar terimpor
+          bodyEl.querySelectorAll('svg').forEach(svg => {
+            const svgImg = svg.querySelector('image');
+            if (svgImg) {
+              const href = svgImg.getAttribute('href') || svgImg.getAttribute('xlink:href') || '';
+              if (href) {
+                const img = chapDoc.createElement('img');
+                img.setAttribute('src', href);
+                svg.replaceWith(img);
+              }
+            }
+          });
+
+          // Konversi semua gambar lokal di dalam bab menjadi base64 Data URL
+          const imgs = Array.from(bodyEl.querySelectorAll('img'));
+          for (const img of imgs) {
+            const rawSrc = img.getAttribute('src') || '';
+            if (!rawSrc || rawSrc.startsWith('data:') || rawSrc.startsWith('http')) continue;
+            const resolvedImgPath = resolveEpubRelativePath(item.fullZipPath, rawSrc);
+            const imgEntry = manifestByHref[resolvedImgPath.toLowerCase()];
+            const dataUrl = await extractZipImageAsDataUrl(zip, resolvedImgPath, imgEntry?.mediaType);
+            if (dataUrl) {
+              img.setAttribute('src', dataUrl);
+              totalImportedImages++;
+            } else {
+              img.remove();
+            }
+          }
+
+          // Lewati halaman sampul pembungkus murni (hanya berisi 1 gambar sampul tanpa teks cerita)
+          const plainText = bodyEl.textContent.replace(/\s+/g, ' ').trim();
+          const remainingImgs = bodyEl.querySelectorAll('img');
+          if (!plainText && remainingImgs.length <= 1 && /cover|sampul/i.test(`${item.id} ${item.href}`)) {
+            continue;
+          }
+
+          const headingTitle = bodyEl.querySelector('h1, h2')?.textContent?.replace(/\s+/g, ' ').trim();
+          const chapterTitle =
+            tocTitleByPath[item.fullZipPath.toLowerCase()] ||
+            headingTitle ||
+            `Bab ${importedChapters.length + 1}`;
+
+          const footnotesMap = {};
+          const cleanHtml = normalizeImportedChapterDom(bodyEl, footnotesMap);
+          totalImportedFootnotes += Object.keys(footnotesMap).length;
+
+          importedChapters.push({
+            id: generateId('chap'),
+            title: chapterTitle,
+            html: cleanHtml,
+            footnotes: footnotesMap
+          });
+        }
+
+        if (importedChapters.length === 0) {
+          throw new Error('Tidak ada bab teks yang dapat dibaca di dalam file EPUB ini.');
+        }
+
+        parsedEpubCandidate = {
+          metadata: {
+            title: bookTitle,
+            subtitle: bookSubtitle,
+            author: bookAuthor,
+            publisher: bookPublisher,
+            language: bookLanguage || 'id',
+            year: bookYear || new Date().getFullYear().toString(),
+            isbn: bookIsbn,
+            genre: bookGenre,
+            synopsis: bookSynopsis,
+            coverDataUrl
+          },
+          chapters: importedChapters,
+          stats: {
+            chaptersCount: importedChapters.length,
+            imagesCount: totalImportedImages,
+            footnotesCount: totalImportedFootnotes
+          }
+        };
+
+        // Tampilkan ringkasan di modal konfirmasi
+        document.getElementById('importPreviewTitle').textContent = bookTitle;
+        document.getElementById('importPreviewAuthor').textContent = bookAuthor;
+        document.getElementById('importPreviewChapters').textContent = importedChapters.length;
+        document.getElementById('importPreviewImages').textContent = totalImportedImages;
+        document.getElementById('importPreviewFootnotes').textContent = totalImportedFootnotes;
+
+        const prevCover = document.getElementById('importPreviewCover');
+        const noCoverIcon = document.getElementById('importNoCoverIcon');
+        if (coverDataUrl) {
+          prevCover.src = coverDataUrl;
+          prevCover.classList.remove('hidden');
+          noCoverIcon.classList.add('hidden');
+        } else {
+          prevCover.classList.add('hidden');
+          noCoverIcon.classList.remove('hidden');
+        }
+
+        document.getElementById('importProgressBox').classList.add('hidden');
+        document.getElementById('importSummaryBox').classList.remove('hidden');
+      } catch (err) {
+        console.error('EPUB import error:', err);
+        closeImportEpubModal();
+        showToast(`Gagal mengimpor EPUB: ${err.message || 'Format tidak didukung'}`, 'error');
+      }
+    }
+
+    window.closeImportEpubModal = function() {
+      document.getElementById('importEpubModal').classList.add('hidden');
+      parsedEpubCandidate = null;
+    };
+
+    ['epubImportInput', 'epubImportInputSecondary'].forEach(inputId => {
+      const el = document.getElementById(inputId);
+      if (!el) return;
+      el.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        e.target.value = '';
+        if (file) handleEpubFileSelected(file);
+      });
+    });
+
+    // Opsi 1: Ganti Proyek Saat Ini (Simpan cadangan proyek lama lebih dulu)
+    document.getElementById('btnImportReplaceProject').addEventListener('click', async () => {
+      if (!parsedEpubCandidate) return;
+
+      const oldBook = getCurrentBook();
+      if (oldBook) {
+        const backupCopy = JSON.parse(JSON.stringify(oldBook));
+        backupCopy.id = generateId('book');
+        backupCopy.metadata.title = `${backupCopy.metadata.title || 'Buku Lama'} (Cadangan)`;
+        backupCopy.updatedAt = Date.now() - 1000;
+        books.push(backupCopy);
+        await idbSaveBook(backupCopy);
+      }
+
+      const activeBook = getCurrentBook();
+      activeBook.metadata = parsedEpubCandidate.metadata;
+      activeBook.chapters = parsedEpubCandidate.chapters;
+      activeBook.settings = activeBook.settings || { defaultIndent: '2em' };
+      activeBook.updatedAt = Date.now();
+      currentChapterId = activeBook.chapters[0]?.id || null;
+
+      await idbSaveBook(activeBook);
+      recalculateAllFootnotes();
+      renderBookSelector();
+      populateIdentityForm();
+      renderChapterList();
+      loadChapterIntoEditor(currentChapterId);
+      scheduleSaveBook();
+
+      closeImportEpubModal();
+      switchPage('chapters');
+      showToast('EPUB berhasil dimuat & cadangan proyek lama disimpan!', 'success');
+    });
+
+    // Opsi 2: Tambahkan Bab ke Proyek Saat Ini
+    document.getElementById('btnImportAppendChapters').addEventListener('click', async () => {
+      if (!parsedEpubCandidate) return;
+
+      const activeBook = getCurrentBook();
+      const firstNewId = parsedEpubCandidate.chapters[0]?.id;
+      activeBook.chapters.push(...parsedEpubCandidate.chapters);
+      if (!activeBook.metadata.coverDataUrl && parsedEpubCandidate.metadata.coverDataUrl) {
+        activeBook.metadata.coverDataUrl = parsedEpubCandidate.metadata.coverDataUrl;
+      }
+      if (firstNewId) currentChapterId = firstNewId;
+
+      recalculateAllFootnotes();
+      populateIdentityForm();
+      renderChapterList();
+      loadChapterIntoEditor(currentChapterId);
+      scheduleSaveBook();
+
+      const addedCount = parsedEpubCandidate.chapters.length;
+      closeImportEpubModal();
+      switchPage('chapters');
+      showToast(`${addedCount} bab berhasil ditambahkan ke buku ini!`, 'success');
+    });
+
+    // =========================================================================
+    // 19. MESIN EKSPOR FILE .EPUB ASLI (STANDAR EPUB 3 + NCX + FOOTNOTES)
     // =========================================================================
     document.getElementById('btnAddFootnote').addEventListener('click', () => {
       saveSelection();
